@@ -125,8 +125,13 @@ class ResponseValidatorTest extends TestCase
     {
         $this->requests->add(self::REQUEST_ID, $this->issuedAt - 300);
 
-        // NotBefore is two minutes before IssueInstant.
-        $this->assertNotNull($this->validate($this->successResponse(), $this->issuedAt - 120 - ResponseValidator::CLOCK_SKEW - 1));
+        $response = str_replace(
+            'NotBefore="2020-03-26T16:18:03Z"',
+            'NotBefore="2020-03-26T16:21:05Z"',
+            $this->successResponse()
+        );
+
+        $this->assertSame('The assertion is not valid yet.', $this->validate($response, $this->issuedAt + 1));
     }
 
     /** @test */
