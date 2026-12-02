@@ -139,6 +139,17 @@ class DigiDField extends \GF_Field
     }
 
     /**
+     * Used by Gravity Forms for the required check. Like the submitted value, this depends
+     * on the DigiD session only and not on whether the (hidden) input was posted.
+     *
+     * @param int $form_id
+     */
+    public function is_value_submission_empty($form_id): bool
+    {
+        return '' === $this->getSessionBsn();
+    }
+
+    /**
      * Return the plain BSN of the active DigiD session, or an empty string when there is none.
      * The session holds the encrypted BSN (see DigiDController), so it is decrypted here.
      */

@@ -96,6 +96,16 @@ class DigiDFieldTest extends TestCase
         $this->assertSame('', $field->get_value_save_entry(self::SPOOFED_BSN, [], 'input_5_1', 1, []));
     }
 
+    /** @test */
+    public function it_determines_emptiness_for_the_required_check_from_the_session(): void
+    {
+        $_POST = [];
+        $this->assertFalse($this->field(self::ENCRYPTED_SESSION_BSN)->is_value_submission_empty(1));
+
+        $_POST = ['input_5_1' => self::SPOOFED_BSN];
+        $this->assertTrue($this->field('')->is_value_submission_empty(1));
+    }
+
     /**
      * @param string $sessionBsn The value in the DigiD session segment, which DigiDController stores encrypted.
      */
