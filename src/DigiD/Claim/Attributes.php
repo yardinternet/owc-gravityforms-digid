@@ -13,6 +13,9 @@ class Attributes implements ClaimInterface
     const ARTIFACT_STATUSCODE = '//samlp:ArtifactResponse//samlp:Status//samlp:StatusCode';
     const LOGOUT_STATUSCODE = '//samlp:LogoutResponse//samlp:Status//samlp:StatusCode';
     const NAME_ID = '//samlp:ArtifactResponse//samlp:Response//saml:Assertion//saml:Subject//saml:NameID';
+    const RESPONSE = '//samlp:ArtifactResponse/samlp:Response';
+    const SUBJECT_CONFIRMATION_DATA = '//samlp:ArtifactResponse/samlp:Response/saml:Assertion/saml:Subject/saml:SubjectConfirmation/saml:SubjectConfirmationData';
+    const CONDITIONS = '//samlp:ArtifactResponse/samlp:Response/saml:Assertion/saml:Conditions';
 
     /** @var string */
     protected $response;
@@ -80,6 +83,86 @@ class Attributes implements ClaimInterface
     public function sessionID(): string
     {
         return (new SessionID())->getSessionIdFromDocument($this->response);
+    }
+
+    /**
+     * Get the ID of the AuthnRequest the response answers.
+     */
+    public function inResponseTo(): string
+    {
+        return $this->attribute(self::RESPONSE, 'InResponseTo');
+    }
+
+    /**
+     * Get the ID of the AuthnRequest the subject confirmation of the assertion answers.
+     */
+    public function subjectConfirmationInResponseTo(): string
+    {
+        return $this->attribute(self::SUBJECT_CONFIRMATION_DATA, 'InResponseTo');
+    }
+
+    /**
+     * Get the time the response was issued.
+     */
+    public function issueInstant(): ?int
+    {
+        return $this->time(self::RESPONSE, 'IssueInstant');
+    }
+
+    /**
+     * Get the time from which the assertion is valid.
+     */
+    public function notBefore(): ?int
+    {
+        return $this->time(self::CONDITIONS, 'NotBefore');
+    }
+
+    /**
+     * Get the time from which the assertion is no longer valid.
+     */
+    public function notOnOrAfter(): ?int
+    {
+        return $this->time(self::CONDITIONS, 'NotOnOrAfter');
+    }
+
+    /**
+     * Get the time from which the subject confirmation is no longer valid.
+     */
+    public function subjectConfirmationNotOnOrAfter(): ?int
+    {
+        return $this->time(self::SUBJECT_CONFIRMATION_DATA, 'NotOnOrAfter');
+    }
+
+    /**
+     * Get an attribute of the single element at the path, or an empty string.
+     */
+    protected function attribute(string $path, string $name): string
+    {
+        $elements = $this->query($path) ?: [];
+
+        if (1 !== count($elements)) {
+            return '';
+        }
+
+        return (string) ($elements[0]->attributes()->{$name} ?? '');
+    }
+
+    /**
+     * Get a time attribute of the single element at the path as a timestamp.
+     */
+    protected function time(string $path, string $name): ?int
+    {
+        $value = $this->attribute($path, $name);
+
+        if ('' === $value) {
+            return null;
+        }
+
+        try {
+            return (new \DateTimeImmutable($value))->getTimestamp();
+        } catch (\Exception $e) {
+            return null;
+        }
     }
 
     /**
