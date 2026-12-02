@@ -195,6 +195,7 @@ class DigiDController
         $this->addContentSecurityPolicyHeaders();
         $segment = resolve('session')->getSegment('digid');
         $nameID = decrypt($segment->get('nameID', ''));
+        (new AuthnRequests($segment))->clear();
 
         if (config('digid.session.logout_wp_user') && is_user_logged_in()) {
             wp_logout();

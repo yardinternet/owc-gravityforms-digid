@@ -149,20 +149,27 @@ class Attributes implements ClaimInterface
 
     /**
      * Get a time attribute of the single element at the path as a timestamp.
+     *
+     * SAML times are UTC without a time zone offset, for example 2023-11-20T14:23:16Z,
+     * optionally with fractional seconds. Anything else, such as a relative expression
+     * like "now" or a date PHP would correct, like 2023-02-30, is rejected.
      */
     protected function time(string $path, string $name): ?int
     {
         $value = $this->attribute($path, $name);
 
-        if ('' === $value) {
+        if (1 !== preg_match('/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?Z$/', $value, $matches)) {
             return null;
         }
 
-        try {
-            return (new \DateTimeImmutable($value))->getTimestamp();
-        } catch (\Exception $e) {
+        $time = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s', $matches[1], new \DateTimeZone('UTC'));
+        $errors = \DateTimeImmutable::getLastErrors();
+
+        if (false === $time || (is_array($errors) && (0 < $errors['warning_count'] || 0 < $errors['error_count']))) {
             return null;
         }
+
+        return $time->getTimestamp();
     }
 
     /**

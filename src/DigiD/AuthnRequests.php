@@ -61,6 +61,15 @@ class AuthnRequests
     }
 
     /**
+     * Forget all pending requests, for example on logout, so a login that was
+     * started before cannot be completed afterwards.
+     */
+    public function clear(): void
+    {
+        $this->session->set(self::SESSION_KEY, []);
+    }
+
+    /**
      * Get the pending requests that have not expired, as ID => time sent.
      *
      * @return array<string, int>
