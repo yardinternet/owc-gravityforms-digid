@@ -111,7 +111,8 @@ class DigiDField extends \GF_Field
      */
     public function validate($value, $form)
     {
-        $bsn = \rgget($this->id . '.1', $value);
+        // The BSN is never taken from the request: only an active DigiD session counts.
+        $bsn = $this->getSessionBsn();
 
         if (\rgblank($bsn)) {
             $this->failed_validation = true;
@@ -119,6 +120,63 @@ class DigiDField extends \GF_Field
         }
 
         return $this;
+    }
+
+    /**
+     * The submitted value of this field is always derived from the DigiD session.
+     * A BSN that is posted in the (hidden) input is ignored, so it cannot be spoofed.
+     *
+     * @param array<string, mixed> $field_values
+     * @param bool                 $get_from_post_global_var
+     *
+     * @return array<string, string>
+     */
+    public function get_value_submission($field_values, $get_from_post_global_var = true)
+    {
+        return [
+            $this->id . '.1' => $this->encryptBsn($this->getSessionBsn()),
+        ];
+    }
+
+    /**
+     * Used by Gravity Forms for the required check. Like the submitted value, this depends
+     * on the DigiD session only and not on whether the (hidden) input was posted.
+     *
+     * @param int $form_id
+     */
+    public function is_value_submission_empty($form_id): bool
+    {
+        return '' === $this->getSessionBsn();
+    }
+
+    /**
+     * Return the plain BSN of the active DigiD session, or an empty string when there is none.
+     * The session holds the encrypted BSN (see DigiDController), so it is decrypted here.
+     */
+    protected function getSessionBsn(): string
+    {
+        $encryptedBsn = (string) $this->session->get('bsn', '');
+
+        return '' === $encryptedBsn ? '' : $this->decryptBsn($encryptedBsn);
+    }
+
+    protected function decryptBsn(string $encryptedBsn): string
+    {
+        return (string) decrypt($encryptedBsn);
+    }
+
+    /**
+     * Whether an existing entry is being saved from the entry detail page in wp-admin.
+     * The page is derived from the query string, so the capability check is what makes this trustworthy.
+     */
+    protected function isAdminEntryUpdate(): bool
+    {
+        return \GFCommon::is_entry_detail() && \GFCommon::current_user_can_any('gravityforms_edit_entries');
+    }
+
+    protected function encryptBsn(string $bsn): string
+    {
+        return '' === $bsn ? '' : encrypt($bsn);
     }
 
     protected function hasCertificates(): bool
@@ -147,11 +205,7 @@ class DigiDField extends \GF_Field
             ];
         }
 
-        $bsn = $this->session->get('bsn', '');
-
-        if (! empty($bsn)) {
-            $bsn = encrypt($bsn);
-        }
+        $bsn = $this->encryptBsn($this->getSessionBsn());
 
         return [
             (new DigiDLoginField($this, $value, $this->session))
@@ -239,14 +293,19 @@ class DigiDField extends \GF_Field
      */
     public function get_value_save_entry($value, $form, $input_name, $lead_id, $lead)
     {
-        $value = empty($value) ? '' : $value;
-
-        if (! empty($value) && $this->shouldDecrypt) {
-            $decrypted = decrypt($value);
-            $value = $decrypted ? $decrypted : $value;
+        if ("input_{$this->id}_1" !== $input_name) {
+            return empty($value) ? '' : $value;
         }
 
-        return $value;
+        // Editing an entry in wp-admin: keep the stored BSN, the editor has no DigiD session of the citizen.
+        if ($this->isAdminEntryUpdate()) {
+            return (string) \rgar($lead, $this->id . '.1');
+        }
+
+        // The posted value is ignored, the BSN is always taken from the DigiD session.
+        $bsn = $this->getSessionBsn();
+
+        return $this->shouldDecrypt ? $bsn : $this->encryptBsn($bsn);
     }
 
     /**
