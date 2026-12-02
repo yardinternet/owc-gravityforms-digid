@@ -125,36 +125,46 @@ class GravityForms
 
     /**
      * When multiple IDPs (Identity Providers) are on the same form, the other one is optional.
+     *
+     * The DigiD field only becomes optional when the visitor is logged in with another IdP
+     * whose field is on this form as well, so the form is still submitted with an identity it asks for.
      */
     public function optionalIDPs(array $result, $value, array $form, \GF_Field $field): array
     {
-        // Check if there are other IDPs in the session.
-        $eherkenning_in_session = eHerkenningSession::isLoggedIn();
-        $eidas_in_session = eIDASSession::isLoggedIn();
+        if ('digid' !== $field->type) {
+            return $result;
+        }
 
-        $field_type_digid = 'digid';
-        $field_type_eherkenning = 'eherkenning';
-        $field_type_eidas = 'eidas';
-
-        // Check if the form contains the eHerkenning or eIDAS fields.
-        $contains_field = false;
-        foreach ($form['fields'] as $form_field) {
-            if ($form_field->type == $field_type_eherkenning || $field_type_eidas) {
-                $contains_field = true;
+        foreach (['eherkenning', 'eidas'] as $idp) {
+            if ($this->isLoggedInWith($idp) && $this->formContainsFieldType($form, $idp)) {
+                $result['is_valid'] = true;
+                $result['message'] = '';
 
                 break;
             }
         }
 
-        // If eHerkenning or eIDAS are in the session and the form contains the field, DigiD is optional.
-        if (($eherkenning_in_session || $eidas_in_session) && $contains_field) {
-            if ($field->type == $field_type_digid) {
-                $result['is_valid'] = true;
-                $result['message'] = '';
+        return $result;
+    }
+
+    protected function formContainsFieldType(array $form, string $type): bool
+    {
+        foreach ($form['fields'] ?? [] as $formField) {
+            if ($type === $formField->type) {
+                return true;
             }
         }
 
-        return $result;
+        return false;
+    }
+
+    protected function isLoggedInWith(string $idp): bool
+    {
+        return match ($idp) {
+            'eherkenning' => eHerkenningSession::isLoggedIn(),
+            'eidas' => eIDASSession::isLoggedIn(),
+            default => false,
+        };
     }
 
     protected function hasToken(): bool
