@@ -12,6 +12,7 @@ class DigiDFieldTest extends TestCase
 {
     private const SPOOFED_BSN = '999990019';
     private const SESSION_BSN = '111222333';
+    private const ENCRYPTED_SESSION_BSN = 'enc:111222333';
 
     public function setUp(): void
     {
@@ -40,7 +41,7 @@ class DigiDFieldTest extends TestCase
     /** @test */
     public function it_passes_validation_with_a_digid_session(): void
     {
-        $field = $this->field(self::SESSION_BSN);
+        $field = $this->field(self::ENCRYPTED_SESSION_BSN);
 
         $field->validate([], []);
 
@@ -50,21 +51,21 @@ class DigiDFieldTest extends TestCase
     /** @test */
     public function it_takes_the_submitted_value_from_the_session_instead_of_the_request(): void
     {
-        $this->assertSame(['5.1' => 'enc:' . self::SESSION_BSN], $this->field(self::SESSION_BSN)->get_value_submission([]));
+        $this->assertSame(['5.1' => 'enc:' . self::SESSION_BSN], $this->field(self::ENCRYPTED_SESSION_BSN)->get_value_submission([]));
         $this->assertSame(['5.1' => ''], $this->field('')->get_value_submission([]));
     }
 
     /** @test */
     public function it_saves_the_session_bsn_and_ignores_the_posted_value(): void
     {
-        $this->assertSame('enc:' . self::SESSION_BSN, $this->field(self::SESSION_BSN)->get_value_save_entry(self::SPOOFED_BSN, [], 'input_5_1', 1, []));
+        $this->assertSame('enc:' . self::SESSION_BSN, $this->field(self::ENCRYPTED_SESSION_BSN)->get_value_save_entry(self::SPOOFED_BSN, [], 'input_5_1', 1, []));
         $this->assertSame('', $this->field('')->get_value_save_entry(self::SPOOFED_BSN, [], 'input_5_1', 1, []));
     }
 
     /** @test */
     public function it_saves_the_plain_session_bsn_when_decrypted_values_are_enabled(): void
     {
-        $this->assertSame(self::SESSION_BSN, $this->field(self::SESSION_BSN, true)->get_value_save_entry(self::SPOOFED_BSN, [], 'input_5_1', 1, []));
+        $this->assertSame(self::SESSION_BSN, $this->field(self::ENCRYPTED_SESSION_BSN, true)->get_value_save_entry(self::SPOOFED_BSN, [], 'input_5_1', 1, []));
     }
 
     /** @test */
@@ -84,6 +85,20 @@ class DigiDFieldTest extends TestCase
         $this->assertSame('', $this->field('')->get_value_save_entry(self::SPOOFED_BSN, [], 'input_5_1', 1, ['5.1' => self::SPOOFED_BSN]));
     }
 
+    /** @test */
+    public function it_treats_a_session_value_that_cannot_be_decrypted_as_not_logged_in(): void
+    {
+        $field = $this->field('not-encrypted');
+
+        $field->validate([], []);
+
+        $this->assertTrue($field->failed_validation);
+        $this->assertSame('', $field->get_value_save_entry(self::SPOOFED_BSN, [], 'input_5_1', 1, []));
+    }
+
+    /**
+     * @param string $sessionBsn The value in the DigiD session segment, which DigiDController stores encrypted.
+     */
     private function field(string $sessionBsn, bool $shouldDecrypt = false): DigiDField
     {
         $session = new class ($sessionBsn) {
@@ -109,6 +124,12 @@ class DigiDFieldTest extends TestCase
             protected function encryptBsn(string $bsn): string
             {
                 return '' === $bsn ? '' : 'enc:' . $bsn;
+            }
+
+            // Models decrypt(): only values that were encrypted with encryptBsn() can be decrypted.
+            protected function decryptBsn(string $encryptedBsn): string
+            {
+                return str_starts_with($encryptedBsn, 'enc:') ? substr($encryptedBsn, 4) : '';
             }
         };
 

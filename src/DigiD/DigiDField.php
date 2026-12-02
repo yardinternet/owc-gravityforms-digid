@@ -139,11 +139,19 @@ class DigiDField extends \GF_Field
     }
 
     /**
-     * Return the BSN of the active DigiD session, or an empty string when there is none.
+     * Return the plain BSN of the active DigiD session, or an empty string when there is none.
+     * The session holds the encrypted BSN (see DigiDController), so it is decrypted here.
      */
     protected function getSessionBsn(): string
     {
-        return (string) $this->session->get('bsn', '');
+        $encryptedBsn = (string) $this->session->get('bsn', '');
+
+        return '' === $encryptedBsn ? '' : $this->decryptBsn($encryptedBsn);
+    }
+
+    protected function decryptBsn(string $encryptedBsn): string
+    {
+        return (string) decrypt($encryptedBsn);
     }
 
     /**
