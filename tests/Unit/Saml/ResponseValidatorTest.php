@@ -173,6 +173,83 @@ class ResponseValidatorTest extends TestCase
         $this->assertSame($this->issuedAt + 120, $attributes->subjectConfirmationNotOnOrAfter());
     }
 
+    /** @test */
+    public function it_forgets_pending_requests_on_logout(): void
+    {
+        $this->requests->add(self::REQUEST_ID, $this->issuedAt - 30);
+        $this->requests->clear();
+
+        $this->assertNotNull($this->validate($this->successResponse(), $this->issuedAt + 1));
+    }
+
+    /** @test */
+    public function it_rejects_relative_time_expressions(): void
+    {
+        $this->requests->add(self::REQUEST_ID, $this->issuedAt - 30);
+        $response = $this->withTimes($this->successResponse(), 'now', 'yesterday', 'tomorrow', 'tomorrow');
+        $attributes = new Attributes($response);
+
+        $this->assertNull($attributes->issueInstant());
+        $this->assertNull($attributes->notBefore());
+        $this->assertNull($attributes->notOnOrAfter());
+        $this->assertNull($attributes->subjectConfirmationNotOnOrAfter());
+        $this->assertNotNull($this->validate($response, time()));
+    }
+
+    /**
+     * @test
+     * @dataProvider invalidTimes
+     */
+    public function it_rejects_times_that_are_not_saml_utc_timestamps(string $time): void
+    {
+        $response = $this->withTimes($this->successResponse(), $time, $time, $time, $time);
+
+        $this->assertNull((new Attributes($response))->issueInstant());
+    }
+
+    public static function invalidTimes(): array
+    {
+        return [
+            'invalid date' => ['2020-02-30T16:20:03Z'],
+            'invalid time' => ['2020-03-26T25:20:03Z'],
+            'time zone offset' => ['2020-03-26T16:20:03+01:00'],
+            'no time zone' => ['2020-03-26T16:20:03'],
+            'date only' => ['2020-03-26'],
+            'trailing text' => ['2020-03-26T16:20:03Z tomorrow'],
+            'timestamp' => ['@1585239603'],
+        ];
+    }
+
+    /** @test */
+    public function it_accepts_fractional_seconds(): void
+    {
+        $response = $this->withTimes($this->successResponse(), '2020-03-26T16:20:03.123Z', '2020-03-26T16:18:03.123Z', '2020-03-26T16:22:03.5Z', '2020-03-26T16:22:03.5Z');
+        $attributes = new Attributes($response);
+
+        $this->assertSame($this->issuedAt, $attributes->issueInstant());
+        $this->assertSame($this->issuedAt + 120, $attributes->notOnOrAfter());
+    }
+
+    /**
+     * Replace the times of the response and its assertion.
+     */
+    private function withTimes(string $response, string $issueInstant, string $notBefore, string $notOnOrAfter, string $subjectNotOnOrAfter): string
+    {
+        return str_replace(
+            [
+                'ID="_7b51d1df7ae6f7b31cec82fb60d3d4fb4dd8afc3" Version="2.0" IssueInstant="2020-03-26T16:20:03Z"',
+                '<saml:Conditions NotBefore="2020-03-26T16:18:03Z" NotOnOrAfter="2020-03-26T16:22:03Z">',
+                '<saml:SubjectConfirmationData NotOnOrAfter="2020-03-26T16:22:03Z"',
+            ],
+            [
+                'ID="_7b51d1df7ae6f7b31cec82fb60d3d4fb4dd8afc3" Version="2.0" IssueInstant="' . $issueInstant . '"',
+                '<saml:Conditions NotBefore="' . $notBefore . '" NotOnOrAfter="' . $notOnOrAfter . '">',
+                '<saml:SubjectConfirmationData NotOnOrAfter="' . $subjectNotOnOrAfter . '"',
+            ],
+            $response
+        );
+    }
+
     private function validate(string $response, int $now): ?string
     {
         return (new ResponseValidator($this->requests))->rejectionReason(new Attributes($response), $now);
