@@ -87,6 +87,7 @@ class DigiDController
             $session->set('bsn', encrypt((string)$attributes->bsn()->getID()));
             $session->set('nameID', encrypt($attributes->bsn()->getNameID()));
             $session->set('lastActivity', time());
+            $this->regenerateSessionId();
         } else {
             $session->set('bsn', '');
             $session->set('nameID', '');
@@ -103,6 +104,16 @@ class DigiDController
         ]);
 
         return $this->redirectTo();
+    }
+
+    /**
+     * Give the session a new ID once the identity is in it, so a session ID that was known
+     * before the login (for example one planted in the visitor's browser) cannot be used afterwards.
+     * The session data is kept and the old session is deleted.
+     */
+    protected function regenerateSessionId(): void
+    {
+        resolve('session')->regenerateId();
     }
 
     /**
@@ -207,6 +218,7 @@ class DigiDController
         $session = resolve('session')->getSegment('digid');
         $session->set('bsn', encrypt(env('DIGID_FAKE_SESSION', '')));
         $session->set('lastActivity', time());
+        $this->regenerateSessionId();
 
         return $this->redirectTo();
     }
