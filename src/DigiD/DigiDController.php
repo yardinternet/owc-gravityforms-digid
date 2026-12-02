@@ -84,6 +84,17 @@ class DigiDController
         $session->set('status_code', $attributes->status()->get()->getStatusCode());
 
         if ($attributes->status()->get()->isSuccess()) {
+            if (! $this->regenerateSessionId()) {
+                $session->setFlash('error', __('Something went wrong. Please try again.', config('core.text_domain')));
+
+                $this->logInfo(message: 'Session ID could not be regenerated, login aborted', context: [
+                    'session_id' => $attributes->sessionID(),
+                    'resume_link' => $session->get('resume_link'),
+                ]);
+
+                return $this->redirectTo();
+            }
+
             $session->set('bsn', encrypt((string)$attributes->bsn()->getID()));
             $session->set('nameID', encrypt($attributes->bsn()->getNameID()));
             $session->set('lastActivity', time());
@@ -103,6 +114,25 @@ class DigiDController
         ]);
 
         return $this->redirectTo();
+    }
+
+    /**
+     * Give the session a new ID before the identity is stored in it, so a session ID that was known
+     * before the login (for example one planted in the visitor's browser) cannot be used afterwards.
+     * The session data is kept and the old session is deleted.
+     *
+     * Aura does not throw when this fails (for example when headers have already been sent), but
+     * returns false and keeps the old ID, so the caller must not store the identity then.
+     */
+    protected function regenerateSessionId(): bool
+    {
+        $session = resolve('session');
+
+        if (! $session->isStarted() && ! $session->start()) {
+            return false;
+        }
+
+        return (bool) $session->regenerateId();
     }
 
     /**
@@ -204,6 +234,10 @@ class DigiDController
 
     public function fakeLogin()
     {
+        if (! $this->regenerateSessionId()) {
+            return $this->redirectTo();
+        }
+
         $session = resolve('session')->getSegment('digid');
         $session->set('bsn', encrypt(env('DIGID_FAKE_SESSION', '')));
         $session->set('lastActivity', time());
