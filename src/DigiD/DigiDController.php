@@ -184,10 +184,13 @@ class DigiDController
             wp_logout();
         }
 
+        // Clear the local identity before the logout request: the IdP may never send a LogoutResponse.
+        // The nameID is kept, it is needed for the logout request and is cleared once the IdP confirms.
+        $segment->set('bsn', '');
+        $segment->set('lastActivity', '');
+
         // If the nameID is empty, we can't send a logout request to the IDP.
         if (empty($nameID)) {
-            $segment->set('bsn', ''); // But we can clear bsn from the session.
-
             return $this->redirectTo();
         }
 
