@@ -294,12 +294,21 @@ class DigiDServiceProvider extends ServiceProvider
         $session = resolve('session')->getSegment('digid');
 
         if (! $session->get('lastActivity')) {
+            // Every login sets lastActivity together with the BSN. A BSN without it is a session that expired
+            // before this check cleared the identity (or one that was never timed), so it is not trusted.
+            if ($session->get('bsn')) {
+                $session->set('bsn', '');
+            }
+
             return;
         }
 
         $lifetime = (new DigiDSession(session_lifetime_in_seconds()))->getSessionLifeTime();
 
         if ((new SessionActivity($session, $lifetime))->isExpired()) {
+            // Clear the local identity right away: the logout round trip with the IdP may never complete,
+            // and without lastActivity this check is skipped on every next request.
+            $session->set('bsn', '');
             $session->set('lastActivity', '');
             header('Location: ' . DigiDController::logoutUrl());
 
