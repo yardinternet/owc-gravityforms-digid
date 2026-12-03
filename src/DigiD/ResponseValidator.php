@@ -43,6 +43,10 @@ class ResponseValidator
             return 'The subject confirmation does not answer the same AuthnRequest as the response.';
         }
 
+        if ('' === trim($attributes->bsn()->getNameID())) {
+            return 'The assertion has no single NameID.';
+        }
+
         $issueInstant = $attributes->issueInstant();
 
         if (null === $issueInstant || $now + self::CLOCK_SKEW < $issueInstant || $now - self::MAX_AGE > $issueInstant) {
