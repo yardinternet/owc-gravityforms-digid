@@ -80,6 +80,22 @@ class DigiDController
             return $this->redirectTo();
         }
 
+        if ($attributes->status()->get()->isSuccess()) {
+            $rejectionReason = (new ResponseValidator(new AuthnRequests($session)))->rejectionReason($attributes);
+
+            if (null !== $rejectionReason) {
+                $session->setFlash('error', __('Something went wrong. Please try again.', config('core.text_domain')));
+
+                $this->logInfo(message: 'SAML response rejected', context: [
+                    'reason' => $rejectionReason,
+                    'in_response_to' => $attributes->inResponseTo(),
+                    'resume_link' => $session->get('resume_link'),
+                ]);
+
+                return $this->redirectTo();
+            }
+        }
+
         $session->set('session_id', $attributes->sessionID());
         $session->set('status_code', $attributes->status()->get()->getStatusCode());
 
@@ -179,6 +195,7 @@ class DigiDController
         $this->addContentSecurityPolicyHeaders();
         $segment = resolve('session')->getSegment('digid');
         $nameID = decrypt($segment->get('nameID', ''));
+        (new AuthnRequests($segment))->clear();
 
         if (config('digid.session.logout_wp_user') && is_user_logged_in()) {
             wp_logout();
@@ -244,8 +261,10 @@ class DigiDController
      */
     public static function getAuthNRequestURL(): string
     {
-        $httpResponse = new \Symfony\Component\HttpFoundation\RedirectResponse(resolve('yard::digid::redirect-binding')
-            ->getURL());
+        $binding = resolve('yard::digid::redirect-binding');
+        $httpResponse = new \Symfony\Component\HttpFoundation\RedirectResponse($binding->getURL());
+
+        (new AuthnRequests(resolve('session')->getSegment('digid')))->add($binding->getLastRequestId());
 
         return $httpResponse->getTargetUrl();
     }

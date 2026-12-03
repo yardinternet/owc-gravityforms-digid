@@ -23,16 +23,23 @@ class Redirect extends BindingAbstract
     protected $metadataSLOLocation = 'SingleLogoutServiceRedirect';
 
     /**
+     * The ID of the last request built with this binding.
+     */
+    protected string $lastRequestId = '';
+
+    /**
      * @param string $requestType
      * @return string
      */
     public function buildRequest($requestType = 'AuthnRequest')
     {
+        $this->lastRequestId = $this->getUniqueIdService()->generate();
+
         $requestTemplate = view(
             'digid/xml/' . $requestType . '.php',
             array_merge($this->getSettings()->getValues(), [
                 'ProtocolBinding' => $this->getProtocolBinding(),
-                'UniqueID'        => $this->getUniqueIdService()->generate(),
+                'UniqueID'        => $this->lastRequestId,
                 'Timestamp'       => $this->getTimestampService()->generate()->toFormat(),
                 'Destination'     => $this->getTargetUrl()
             ])
@@ -61,5 +68,14 @@ class Redirect extends BindingAbstract
 
         $separator = (0 < strpos((string) $this->buildRequestUrl(), '?')) ? '&' : '?';
         return (string) $this->buildRequestUrl() . $separator . $signedURI;
+    }
+
+    /**
+     * Get the ID of the last request built with this binding, so the response
+     * can be matched to it.
+     */
+    public function getLastRequestId(): string
+    {
+        return $this->lastRequestId;
     }
 }
