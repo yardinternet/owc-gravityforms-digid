@@ -216,6 +216,7 @@ class ResponseValidatorTest extends TestCase
             'no time zone' => ['2020-03-26T16:20:03'],
             'date only' => ['2020-03-26'],
             'trailing text' => ['2020-03-26T16:20:03Z tomorrow'],
+            'trailing newline' => ['2020-03-26T16:20:03Z&#10;'],
             'timestamp' => ['@1585239603'],
         ];
     }
@@ -253,6 +254,47 @@ class ResponseValidatorTest extends TestCase
     private function validate(string $response, int $now): ?string
     {
         return (new ResponseValidator($this->requests))->rejectionReason(new Attributes($response), $now);
+    }
+
+    /** @test */
+    public function it_reads_the_bsn_from_the_assertion_of_the_response(): void
+    {
+        $this->assertSame('s00000000:900192756', (new Attributes($this->successResponse()))->bsn()->getNameID());
+    }
+
+    /** @test */
+    public function it_does_not_read_the_bsn_from_a_nested_assertion(): void
+    {
+        $this->requests->add(self::REQUEST_ID, $this->issuedAt - 30);
+        $advice = '<saml:Advice><saml:Assertion ID="_advice" Version="2.0" IssueInstant="2019-01-01T00:00:00Z"><saml:Subject><saml:NameID>s00000000:111111110</saml:NameID></saml:Subject></saml:Assertion></saml:Advice>';
+        $response = str_replace('<saml:NameID>s00000000:900192756</saml:NameID>', '', $this->successResponse());
+        $response = str_replace('<saml:AuthnStatement ', $advice . '<saml:AuthnStatement ', $response);
+
+        $this->assertStringContainsString('111111110', $response);
+        $this->assertSame('', (new Attributes($response))->bsn()->getNameID());
+        $this->assertSame('The assertion has no single NameID.', $this->validate($response, $this->issuedAt + 1));
+    }
+
+    /**
+     * @test
+     * @dataProvider invalidNameIDs
+     */
+    public function it_rejects_an_assertion_without_a_single_name_id(string $nameID): void
+    {
+        $this->requests->add(self::REQUEST_ID, $this->issuedAt - 30);
+        $response = str_replace('<saml:NameID>s00000000:900192756</saml:NameID>', $nameID, $this->successResponse());
+
+        $this->assertSame('The assertion has no single NameID.', $this->validate($response, $this->issuedAt + 1));
+    }
+
+    public static function invalidNameIDs(): array
+    {
+        return [
+            'missing' => [''],
+            'empty' => ['<saml:NameID></saml:NameID>'],
+            'whitespace' => ['<saml:NameID> </saml:NameID>'],
+            'ambiguous' => ['<saml:NameID>s00000000:900192756</saml:NameID><saml:NameID>s00000000:111111110</saml:NameID>'],
+        ];
     }
 
     private function successResponse(): string

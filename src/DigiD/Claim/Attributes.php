@@ -13,7 +13,7 @@ class Attributes implements ClaimInterface
     const ARTIFACT_STATUSCODE = '//samlp:ArtifactResponse//samlp:Status//samlp:StatusCode';
     const LOGOUT_STATUSCODE = '//samlp:LogoutResponse//samlp:Status//samlp:StatusCode';
     const LOGOUT_RESPONSE = '//samlp:LogoutResponse';
-    const NAME_ID = '//samlp:ArtifactResponse//samlp:Response//saml:Assertion//saml:Subject//saml:NameID';
+    const NAME_ID = '//samlp:ArtifactResponse/samlp:Response/saml:Assertion/saml:Subject/saml:NameID';
     const RESPONSE = '//samlp:ArtifactResponse/samlp:Response';
     const SUBJECT_CONFIRMATION_DATA = '//samlp:ArtifactResponse/samlp:Response/saml:Assertion/saml:Subject/saml:SubjectConfirmation/saml:SubjectConfirmationData';
     const CONDITIONS = '//samlp:ArtifactResponse/samlp:Response/saml:Assertion/saml:Conditions';
@@ -47,13 +47,17 @@ class Attributes implements ClaimInterface
     }
 
     /**
-     * Get the BSN object
+     * Get the BSN object from the NameID of the assertion of the response.
+     *
+     * The BSN is empty when the assertion has no NameID or more than one.
      *
      * @return BSN
      */
     public function bsn(): BSN
     {
-        return new BSN($this->query(self::NAME_ID));
+        $nameIDs = $this->query(self::NAME_ID) ?: [];
+
+        return new BSN(1 === count($nameIDs) ? $nameIDs : []);
     }
 
     /**
@@ -175,7 +179,7 @@ class Attributes implements ClaimInterface
     {
         $value = $this->attribute($path, $name);
 
-        if (1 !== preg_match('/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?Z$/', $value, $matches)) {
+        if (1 !== preg_match('/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?Z\z/', $value, $matches)) {
             return null;
         }
 
