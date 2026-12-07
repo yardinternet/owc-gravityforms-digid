@@ -211,22 +211,81 @@ function log_directory(): ?string
 }
 
 /**
- * Whether the path is the document root of the web server or inside it.
+ * Whether the path is a public directory: a document root or inside one.
  *
  * @since NEXT
  */
 function is_inside_document_root(string $path): bool
 {
-    $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? '';
-    $documentRoot = is_string($documentRoot) && '' !== $documentRoot ? realpath($documentRoot) : false;
+    $documentRoots = document_roots();
 
-    if (false === $documentRoot) {
-        return false;
+    // When no document root can be established, no path is known to be safe.
+    if ([] === $documentRoots) {
+        return true;
     }
 
-    $documentRoot = rtrim($documentRoot, '/') . '/';
+    $path = rtrim($path, '/') . '/';
 
-    return str_starts_with(rtrim($path, '/') . '/', $documentRoot);
+    foreach ($documentRoots as $documentRoot) {
+        if (str_starts_with($path, rtrim($documentRoot, '/') . '/')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Get the document roots that may serve files to the public.
+ *
+ * Both DOCUMENT_ROOT and the document root derived from the WordPress installation are
+ * used. Without a web server, for example in WP-CLI or a cron job, DOCUMENT_ROOT is not
+ * set or does not point at the document root: WP-CLI sets it to ABSPATH.
+ *
+ * @since NEXT
+ *
+ * @return string[]
+ */
+function document_roots(): array
+{
+    $documentRoots = [];
+    $serverRoot = $_SERVER['DOCUMENT_ROOT'] ?? '';
+
+    if (is_string($serverRoot) && '' !== $serverRoot && false !== ($resolved = realpath($serverRoot))) {
+        $documentRoots[] = $resolved;
+    }
+
+    $wordpressRoot = wordpress_document_root(defined('ABSPATH') ? (string) \ABSPATH : '');
+
+    if (null !== $wordpressRoot) {
+        $documentRoots[] = $wordpressRoot;
+    }
+
+    return array_values(array_unique($documentRoots));
+}
+
+/**
+ * Get the document root that serves the WordPress installation at the path, or null.
+ *
+ * In a setup where WordPress lives in a subdirectory, such as Bedrock, the document root
+ * is the parent directory, which holds the index.php that loads WordPress. Otherwise the
+ * WordPress directory is the document root itself.
+ *
+ * @since NEXT
+ */
+function wordpress_document_root(string $abspath): ?string
+{
+    $abspath = rtrim($abspath, '/');
+
+    if ('' === $abspath) {
+        return null;
+    }
+
+    $parent = dirname($abspath);
+    $documentRoot = file_exists($parent . '/index.php') ? $parent : $abspath;
+    $resolved = realpath($documentRoot);
+
+    return false === $resolved ? null : $resolved;
 }
 
 /**

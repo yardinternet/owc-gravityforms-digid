@@ -9,6 +9,7 @@ use WP_Mock;
 
 use function Yard\DigiD\Foundation\Helpers\log_directory;
 use function Yard\DigiD\Foundation\Helpers\storage_path;
+use function Yard\DigiD\Foundation\Helpers\wordpress_document_root;
 
 class LogDirectoryTest extends TestCase
 {
@@ -76,6 +77,57 @@ class LogDirectoryTest extends TestCase
             ->reply($this->root . '/missing');
 
         $this->assertNull(log_directory());
+    }
+
+    /** @test */
+    public function it_refuses_every_directory_when_the_document_root_cannot_be_established(): void
+    {
+        // In the tests ABSPATH is empty, so the document root cannot be derived from WordPress either.
+        unset($_SERVER['DOCUMENT_ROOT']);
+        WP_Mock::onFilter('owc_gravityforms_digid_log_directory')
+            ->with(storage_path('logs'))
+            ->reply($this->root . '/storage/logs');
+
+        $this->assertNull(log_directory());
+    }
+
+    /** @test */
+    public function it_refuses_every_directory_when_the_document_root_does_not_exist(): void
+    {
+        $_SERVER['DOCUMENT_ROOT'] = $this->root . '/missing';
+        WP_Mock::onFilter('owc_gravityforms_digid_log_directory')
+            ->with(storage_path('logs'))
+            ->reply($this->root . '/storage/logs');
+
+        $this->assertNull(log_directory());
+    }
+
+    /** @test */
+    public function it_derives_the_document_root_of_a_wordpress_installation_in_a_subdirectory(): void
+    {
+        mkdir($this->root . '/public/wp');
+        touch($this->root . '/public/index.php');
+
+        try {
+            $this->assertSame(realpath($this->root . '/public'), wordpress_document_root($this->root . '/public/wp/'));
+        } finally {
+            unlink($this->root . '/public/index.php');
+            rmdir($this->root . '/public/wp');
+        }
+    }
+
+    /** @test */
+    public function it_derives_the_document_root_of_a_standard_wordpress_installation(): void
+    {
+        $this->assertSame(realpath($this->root . '/public'), wordpress_document_root($this->root . '/public/'));
+    }
+
+    /** @test */
+    public function it_derives_no_document_root_without_a_wordpress_path(): void
+    {
+        $this->assertNull(wordpress_document_root(''));
+        $this->assertNull(wordpress_document_root('/'));
+        $this->assertNull(wordpress_document_root($this->root . '/missing/'));
     }
 
     /** @test */
