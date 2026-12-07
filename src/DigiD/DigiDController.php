@@ -11,6 +11,7 @@ use function Yard\DigiD\Foundation\Helpers\decrypt;
 use function Yard\DigiD\Foundation\Helpers\encrypt;
 use function Yard\DigiD\Foundation\Helpers\fake_session_bsn;
 use function Yard\DigiD\Foundation\Helpers\resolve;
+use function Yard\DigiD\Foundation\Helpers\session_lifetime_in_seconds;
 use Yard\DigiD\Traits\Logger;
 
 class DigiDController
@@ -253,12 +254,25 @@ class DigiDController
 
     /**
      * Keep the session alive.
+     *
+     * Only a session with a DigiD identity that has not expired is refreshed. This does not rely on
+     * checkSession() having run for this request.
      */
     public function keepAlive()
     {
         $session = resolve('session')->getSegment('digid');
-        $session->set('lastActivity', time());
+        $lifetime = (new DigiDSession(session_lifetime_in_seconds()))->getSessionLifeTime();
+        $refreshed = (new SessionActivity($session, $lifetime))->refresh();
+
         $this->addContentSecurityPolicyHeaders();
+
+        if (! $refreshed) {
+            wp_send_json([
+                'status' => 'error',
+                'message' => 'No active session',
+            ], 401);
+        }
+
         wp_send_json([
             'status' => 'success',
             'message' => 'Session refreshed',

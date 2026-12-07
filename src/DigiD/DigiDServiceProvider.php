@@ -253,20 +253,51 @@ class DigiDServiceProvider extends ServiceProvider
 
     public function checkSession(): void
     {
-        // Block editor previews must not refresh or expire the session.
-        if ($this->isBlockRendererRequest()) {
+        // Block editor previews must not refresh or expire the session. The raw request
+        // can only postpone the check until the route is parsed, never skip it: the
+        // DigiD routes run on wp_loaded and exit before parse_request, so for them the
+        // check always runs now.
+        if (! $this->isDigiDRoute() && $this->isBlockRendererRequest()) {
+            add_action('parse_request', $this->checkSessionUnlessBlockRenderer(...), 0);
+
             return;
         }
 
+        $this->expireOrRefreshSession();
+    }
+
+    /**
+     * Run the session check, unless the parsed request is a ServerSideRender preview of a block.
+     *
+     * @since NEXT
+     */
+    public function checkSessionUnlessBlockRenderer(\WP $wp): void
+    {
+        $route = '/' . ltrim((string) ($wp->query_vars['rest_route'] ?? ''), '/');
+
+        if (str_starts_with($route, '/wp/v2/block-renderer/')) {
+            return;
+        }
+
+        $this->expireOrRefreshSession();
+    }
+
+    /**
+     * Log out an expired session, or refresh the last activity of an active one.
+     *
+     * @since NEXT
+     */
+    private function expireOrRefreshSession(): void
+    {
         $session = resolve('session')->getSegment('digid');
 
         if (! $session->get('lastActivity')) {
             return;
         }
 
-        $digiDSession = new DigiDSession(session_lifetime_in_seconds());
+        $lifetime = (new DigiDSession(session_lifetime_in_seconds()))->getSessionLifeTime();
 
-        if ($digiDSession->getSessionLifeTime() < (time() - $session->get('lastActivity'))) {
+        if ((new SessionActivity($session, $lifetime))->isExpired()) {
             $session->set('lastActivity', '');
             header('Location: ' . config('digid.url.logout'));
 
@@ -277,11 +308,24 @@ class DigiDServiceProvider extends ServiceProvider
     }
 
     /**
-     * Whether this is a ServerSideRender preview request for a block.
+     * Whether the request is for one of the routes of this plugin, such as /digid/keep_alive.
+     *
+     * @since NEXT
+     */
+    private function isDigiDRoute(): bool
+    {
+        $router = resolve('route');
+
+        return str_starts_with($router->getRoute(), $router->getRootPath() . '/digid/');
+    }
+
+    /**
+     * Whether the raw request looks like a ServerSideRender preview request for a block.
      *
      * REST_REQUEST and the parsed rest_route are only available after
      * parse_request, which runs after wp_loaded, so the route is derived
-     * from the raw request instead.
+     * from the raw request instead. Because the raw request is controlled
+     * by the visitor, this only decides to postpone the session check.
 	 *
 	 * @since NEXT
      */
