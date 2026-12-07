@@ -228,3 +228,23 @@ function is_inside_document_root(string $path): bool
 
     return str_starts_with(rtrim($path, '/') . '/', $documentRoot);
 }
+
+/**
+ * Get the BSN of the fake DigiD session for local development.
+ *
+ * The fake session logs in every visitor as this BSN without DigiD, so it is only
+ * used in a local or development environment, never because DIGID_FAKE_SESSION
+ * happens to be set in an environment that can be reached by others.
+ *
+ * @since NEXT
+ */
+function fake_session_bsn(): string
+{
+    if (! in_array(\wp_get_environment_type(), ['local', 'development'], true)) {
+        return '';
+    }
+
+    $bsn = env('DIGID_FAKE_SESSION', '');
+
+    return is_string($bsn) ? trim($bsn) : '';
+}

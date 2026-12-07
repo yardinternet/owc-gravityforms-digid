@@ -13,6 +13,7 @@ use Yard\DigiD\Binding\Artifact;
 use Yard\DigiD\Binding\Redirect;
 use function Yard\DigiD\Foundation\Helpers\config;
 use function Yard\DigiD\Foundation\Helpers\decrypt;
+use function Yard\DigiD\Foundation\Helpers\fake_session_bsn;
 use function Yard\DigiD\Foundation\Helpers\make;
 use function Yard\DigiD\Foundation\Helpers\resolve;
 use function Yard\DigiD\Foundation\Helpers\rootCertificate;
@@ -66,7 +67,11 @@ class DigiDServiceProvider extends ServiceProvider
         resolve('route')->get('/digid/logged_out', [$controller, 'loggedOut']);
         resolve('route')->get('/digid/logout', [$controller, 'logOut']);
         resolve('route')->get('/digid/metadata', [$controller, 'metadata']);
-        resolve('route')->get('/digid/fake_login', [$controller, 'fakeLogin']);
+
+        if ('' !== fake_session_bsn()) {
+            resolve('route')->get('/digid/fake_login', [$controller, 'fakeLogin']);
+        }
+
         resolve('route')->get('/digid/keep_alive', [$controller, 'keepAlive']);
     }
 

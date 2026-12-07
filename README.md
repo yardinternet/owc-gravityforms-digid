@@ -12,6 +12,8 @@ DigiD is only able to connect with valid PKi certificates, for local development
 DIGID_FAKE_SESSION='012345678'
 ```
 
+The fake session is only used when `wp_get_environment_type()` is `local` or `development`. In any other environment the variable is ignored and `/digid/fake_login` is not registered.
+
 ## Development
 
 ```sh

@@ -9,7 +9,7 @@ use Yard\DigiD\Claim\Attributes;
 use function Yard\DigiD\Foundation\Helpers\config;
 use function Yard\DigiD\Foundation\Helpers\decrypt;
 use function Yard\DigiD\Foundation\Helpers\encrypt;
-use function Yard\DigiD\Foundation\Helpers\env;
+use function Yard\DigiD\Foundation\Helpers\fake_session_bsn;
 use function Yard\DigiD\Foundation\Helpers\resolve;
 use Yard\DigiD\Traits\Logger;
 
@@ -234,12 +234,18 @@ class DigiDController
 
     public function fakeLogin()
     {
+        $bsn = fake_session_bsn();
+
+        if ('' === $bsn) {
+            return $this->redirectTo();
+        }
+
         if (! $this->regenerateSessionId()) {
             return $this->redirectTo();
         }
 
         $session = resolve('session')->getSegment('digid');
-        $session->set('bsn', encrypt(env('DIGID_FAKE_SESSION', '')));
+        $session->set('bsn', encrypt($bsn));
         $session->set('lastActivity', time());
 
         return $this->redirectTo();

@@ -8,7 +8,7 @@ use Exception;
 use Yard\DigiD\DigiDController;
 use Yard\DigiD\Fields\DigiDLoginField;
 use function Yard\DigiD\Foundation\Helpers\config;
-use function Yard\DigiD\Foundation\Helpers\env;
+use function Yard\DigiD\Foundation\Helpers\fake_session_bsn;
 use function Yard\DigiD\Foundation\Helpers\resolve;
 use function Yard\DigiD\Foundation\Helpers\view;
 use Yard\DigiD\Foundation\Plugin;
@@ -57,7 +57,7 @@ class BlockServiceProvider extends ServiceProvider
             return $this->wrap($this->loginButton(''));
         }
 
-        $fakeSession = trim((string) env('DIGID_FAKE_SESSION', ''));
+        $fakeSession = fake_session_bsn();
 
         if (! $this->hasCertificates() && '' === $fakeSession) {
             return $this->wrap(view('digid/no-certificates.php'));

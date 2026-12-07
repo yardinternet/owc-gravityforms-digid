@@ -11,7 +11,7 @@ use Yard\DigiD\Fields\TextField;
 use function Yard\DigiD\Foundation\Helpers\config;
 use function Yard\DigiD\Foundation\Helpers\decrypt;
 use function Yard\DigiD\Foundation\Helpers\encrypt;
-use function Yard\DigiD\Foundation\Helpers\env;
+use function Yard\DigiD\Foundation\Helpers\fake_session_bsn;
 use function Yard\DigiD\Foundation\Helpers\resolve;
 
 if (! class_exists('\GFForms')) {
@@ -193,7 +193,7 @@ class DigiDField extends \GF_Field
      */
     protected function getFields(array $value): array
     {
-        $fakeSession = env('DIGID_FAKE_SESSION', '');
+        $fakeSession = fake_session_bsn();
 
         // display missing certificates message when there are no certificates set and we are not using a fake session.
         if (! $this->hasCertificates() && empty($fakeSession)) {
