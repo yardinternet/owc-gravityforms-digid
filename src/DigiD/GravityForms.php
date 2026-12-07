@@ -43,11 +43,19 @@ class GravityForms
             return;
         }
 
-        if ((new DraftBinding(resolve('session')->getSegment('digid')))->allows($draft['submission'])) {
+        if ($this->draftBinding()->allows($draft['submission'])) {
             return;
         }
 
         unset($_GET['gf_token'], $_REQUEST['gf_token']);
+    }
+
+    /**
+     * @since NEXT
+     */
+    protected function draftBinding(): DraftBinding
+    {
+        return new DraftBinding(resolve('session')->getSegment('digid'));
     }
 
     /**
