@@ -73,7 +73,6 @@ class DigiDController
 
             $this->logException(exception: $e, context: [
                 'responseData' => $responseData,
-                'resume_link' => $session->get('resume_link'),
                 'message' => $session->get('message'),
                 'exception' => $e->getMessage(),
             ]);
@@ -110,7 +109,6 @@ class DigiDController
             'status_code' => $attributes->status()->get()->getStatusCode(),
             'bsn' => encrypt((string)$attributes->bsn()->getID()),
             'nameID' => encrypt($attributes->bsn()->getNameID()),
-            'resume_link' => $session->get('resume_link'),
             'message' => $session->get('message'),
         ]);
 
@@ -179,7 +177,6 @@ class DigiDController
         } catch (InvalidArgumentException $e) {
             $this->logException(exception: $e, context: [
                 'responseData' => $responseData,
-                'resume_link' => $session->get('resume_link'),
                 'message' => $session->get('message'),
                 'exception' => $e->getMessage(),
             ]);
@@ -202,7 +199,6 @@ class DigiDController
                 'status_code' => $attributes->logout()->get()->getStatusCode(),
                 'bsn' => $attributes->bsn()->getID(),
                 'nameID' => $attributes->bsn()->getNameID(),
-                'resume_link' => $session->get('resume_link'),
             ]);
         }
 

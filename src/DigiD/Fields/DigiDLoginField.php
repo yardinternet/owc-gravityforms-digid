@@ -7,6 +7,7 @@ namespace Yard\DigiD\Fields;
 use Aura\Session\Segment;
 use Yard\DigiD\DigiD;
 use Yard\DigiD\DigiDController;
+use Yard\DigiD\DraftBinding;
 use function Yard\DigiD\Foundation\Helpers\config;
 use function Yard\DigiD\Foundation\Helpers\encrypt;
 use function Yard\DigiD\Foundation\Helpers\fake_session_bsn;
@@ -56,10 +57,9 @@ class DigiDLoginField extends AbstractField
                 $this->session->set('resume_link', $this->getResumeLink());
 
                 if (defined('WP_DEBUG') && WP_DEBUG) {
+                    // The resume link holds the token of the draft, so it is left out of the log.
                     $this->logInfo(message: 'Set resume_link', context: [
                         'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
-                        'resume_link_from_session' => $this->session->get('resume_link'),
-                        'resume_link' => $this->getResumeLink(),
                     ]);
                 }
             }
@@ -89,13 +89,16 @@ class DigiDLoginField extends AbstractField
             return '';
         }
 
-        add_filter('gform_incomplete_submission_pre_save', function ($submission_json, $resume_token, $form) {
+        $preSave = function ($submission_json, $resume_token, $form) {
             $submissionData = \json_decode($submission_json);
             $submissionData->page_number = \GFFormDisplay::get_current_page($this->field->formId);
             $submission_json = \json_encode($submissionData);
 
-            return $submission_json;
-        }, 10, 3);
+            // Only this session may resume the draft with its token.
+            return (new DraftBinding($this->session))->bind((string) $submission_json);
+        };
+
+        add_filter('gform_incomplete_submission_pre_save', $preSave, 10, 3);
 
         $resume = \GFAPI::submit_form(
             $this->field->formId,
@@ -105,6 +108,9 @@ class DigiDLoginField extends AbstractField
                 'gform_save' => true,
             ]
         );
+
+        // Only the draft created here is bound, not one the visitor saves later.
+        remove_filter('gform_incomplete_submission_pre_save', $preSave, 10);
 
         $resumeToken = $resume['resume_token'] ?? null;
 

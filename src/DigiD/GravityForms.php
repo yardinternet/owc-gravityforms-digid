@@ -24,6 +24,33 @@ class GravityForms
     }
 
     /**
+     * Ignore the draft token in the URL when it belongs to a draft of this plugin that
+     * was created by another session, so Gravity Forms does not resume that draft.
+     *
+     * @since NEXT
+     */
+    public function ignoreDraftTokenOfOtherSession(): void
+    {
+        $token = $_GET['gf_token'] ?? null;
+
+        if (! is_string($token) || '' === $token || ! class_exists('GFFormsModel')) {
+            return;
+        }
+
+        $draft = \GFFormsModel::get_draft_submission_values(sanitize_text_field(wp_unslash($token)));
+
+        if (! is_array($draft) || ! is_string($draft['submission'] ?? null)) {
+            return;
+        }
+
+        if ((new DraftBinding(resolve('session')->getSegment('digid')))->allows($draft['submission'])) {
+            return;
+        }
+
+        unset($_GET['gf_token'], $_REQUEST['gf_token']);
+    }
+
+    /**
      * Clears session on first render.
      */
     public function clearFormOnFirstRender(mixed $form): mixed
