@@ -180,3 +180,51 @@ function rootCertificate(): ?string
 
     return $root;
 }
+
+/**
+ * Get the directory the log files are written to, or null when logs cannot be written safely.
+ *
+ * The directory is GF_DIGID_LOG_DIR, or the logs directory in the project storage, and can be
+ * changed with the owc_gravityforms_digid_log_directory filter. The log files can hold personal
+ * data, so a directory inside the document root is never used: in a setup where WordPress lives
+ * in a subdirectory, such as Bedrock, dirname(ABSPATH) is the public webroot.
+ *
+ * @since NEXT
+ */
+function log_directory(): ?string
+{
+    $constant = defined('GF_DIGID_LOG_DIR') ? constant('GF_DIGID_LOG_DIR') : null;
+    $directory = is_string($constant) && '' !== $constant ? $constant : storage_path('logs');
+    $directory = \apply_filters('owc_gravityforms_digid_log_directory', $directory);
+
+    if (! is_string($directory) || '' === $directory || ! is_dir($directory) || ! is_writable($directory)) {
+        return null;
+    }
+
+    $directory = (string) realpath($directory);
+
+    if (is_inside_document_root($directory)) {
+        return null;
+    }
+
+    return $directory;
+}
+
+/**
+ * Whether the path is the document root of the web server or inside it.
+ *
+ * @since NEXT
+ */
+function is_inside_document_root(string $path): bool
+{
+    $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? '';
+    $documentRoot = is_string($documentRoot) && '' !== $documentRoot ? realpath($documentRoot) : false;
+
+    if (false === $documentRoot) {
+        return false;
+    }
+
+    $documentRoot = rtrim($documentRoot, '/') . '/';
+
+    return str_starts_with(rtrim($path, '/') . '/', $documentRoot);
+}

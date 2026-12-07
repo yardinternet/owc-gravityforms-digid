@@ -24,9 +24,11 @@ npm run start   # watch mode
 
 Enable logging to monitor errors during communication with DigiD.
 Make sure to set WP_DEBUG to true in your wp-config.php to enable logging.
-Be cautious: the generated log file is stored in the publicly accessible upload directoy and can include sensitive information.
+The log files can include sensitive information, so they are never written inside the document root of the web server.
 
-- Logs are written daily to `gfdigid-log{-date}.json` in the uploads directory.
+- Logs are written daily to `gfdigid-log{-date}.json` in the log directory.
+- The log directory is the `GF_DIGID_LOG_DIR` constant, or `storage/logs` in the project root (two levels above `ABSPATH`, as in a Bedrock setup). You can change it with the filter described below.
+- The directory must exist and be writable. When it does not exist, is not writable, or lies inside the document root, nothing is written to a file.
 - A rotating file handler keeps up to 7 log files by default, deleting the oldest as needed.
 - You can change the maximum number of log files using the filter described below.
 
@@ -38,6 +40,14 @@ Use the following filter to alter the rotating file handler's max files setting:
 
 ```php
 apply_filters('owc_gravityforms_digid_rotating_filer_handler_max_files', GF_DIGID_LOGGER_DEFAULT_MAX_FILES)
+```
+
+### Change the log directory
+
+Use the following filter to write the log files to another directory, outside the document root:
+
+```php
+add_filter('owc_gravityforms_digid_log_directory', fn (string $directory): string => '/path/outside/the/webroot/logs');
 ```
 
 ### Intercept exceptions for custom handling
