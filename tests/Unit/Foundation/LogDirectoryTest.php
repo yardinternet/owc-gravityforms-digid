@@ -7,6 +7,7 @@ namespace Tests\Yard\DigiD\Foundation;
 use Tests\Yard\DigiD\TestCase;
 use WP_Mock;
 
+use function Yard\DigiD\Foundation\Helpers\is_inside_directory;
 use function Yard\DigiD\Foundation\Helpers\log_directory;
 use function Yard\DigiD\Foundation\Helpers\storage_path;
 use function Yard\DigiD\Foundation\Helpers\wordpress_document_root;
@@ -143,5 +144,22 @@ class LogDirectoryTest extends TestCase
         } finally {
             rmdir($this->root . '/public-logs');
         }
+    }
+
+    /** @test */
+    public function it_recognises_a_windows_directory_inside_the_document_root(): void
+    {
+        $this->assertTrue(is_inside_directory('C:\\inetpub\\wwwroot\\logs', ['C:\\inetpub\\wwwroot'], true));
+        $this->assertTrue(is_inside_directory('C:\\inetpub\\wwwroot', ['C:\\inetpub\\wwwroot\\'], true));
+        $this->assertTrue(is_inside_directory('c:\\InetPub\\WWWRoot\\logs', ['C:\\inetpub\\wwwroot'], true));
+        $this->assertFalse(is_inside_directory('C:\\inetpub\\wwwroot-logs', ['C:\\inetpub\\wwwroot'], true));
+        $this->assertFalse(is_inside_directory('C:\\digid\\logs', ['C:\\inetpub\\wwwroot'], true));
+    }
+
+    /** @test */
+    public function it_only_ignores_case_when_asked(): void
+    {
+        $this->assertFalse(is_inside_directory('/var/WWW/logs', ['/var/www'], false));
+        $this->assertTrue(is_inside_directory('/var/www/logs', ['/var/www/'], false));
     }
 }

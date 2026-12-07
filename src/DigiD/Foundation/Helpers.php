@@ -224,10 +224,31 @@ function is_inside_document_root(string $path): bool
         return true;
     }
 
-    $path = rtrim($path, '/') . '/';
+    return is_inside_directory($path, $documentRoots);
+}
 
-    foreach ($documentRoots as $documentRoot) {
-        if (str_starts_with($path, rtrim($documentRoot, '/') . '/')) {
+/**
+ * Whether the path is one of the directories or inside one of them.
+ *
+ * Both / and \ count as separators, because realpath() returns paths with \ on Windows.
+ * File systems on Windows ignore case, so there the comparison ignores case as well.
+ *
+ * @since NEXT
+ *
+ * @param string[] $directories
+ */
+function is_inside_directory(string $path, array $directories, bool $ignoreCase = PHP_OS_FAMILY === 'Windows'): bool
+{
+    $normalize = static function (string $path) use ($ignoreCase): string {
+        $path = rtrim(str_replace('\\', '/', $path), '/') . '/';
+
+        return $ignoreCase ? strtolower($path) : $path;
+    };
+
+    $path = $normalize($path);
+
+    foreach ($directories as $directory) {
+        if (str_starts_with($path, $normalize($directory))) {
             return true;
         }
     }
