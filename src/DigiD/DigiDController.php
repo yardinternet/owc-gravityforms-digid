@@ -172,6 +172,7 @@ class DigiDController
 
         /** @var \Aura\Session\Segment $session */
         $session = resolve('session')->getSegment('digid');
+        $attributes = null;
 
         try {
             $attributes = new Attributes($responseData);
@@ -184,7 +185,15 @@ class DigiDController
             ]);
         }
 
-        if ($attributes instanceof Attributes && $attributes->logout()->get()->isSuccess()) {
+        // The signature of the response is not verified, so it is only trusted when it answers
+        // the LogoutRequest this session sent. A forged response leaves the session as it is.
+        if (! $attributes instanceof Attributes || ! self::logoutGuard()->consumeRequest($attributes->logoutInResponseTo())) {
+            $this->redirectTo();
+
+            return;
+        }
+
+        if ($attributes->logout()->get()->isSuccess()) {
             $session->set('bsn', '');
             $session->set('nameID', '');
 
@@ -208,6 +217,14 @@ class DigiDController
     public function logOut()
     {
         $this->addContentSecurityPolicyHeaders();
+
+        // Only a logout started from a page of this site carries the token of this session.
+        if (! self::logoutGuard()->isValidToken($_GET['token'] ?? null)) {
+            $this->redirectTo();
+
+            return;
+        }
+
         $segment = resolve('session')->getSegment('digid');
         $nameID = decrypt($segment->get('nameID', ''));
 
@@ -225,12 +242,42 @@ class DigiDController
         $settings = resolve('yard::digid::idp-settings');
         $settings->setValue('NameID', $nameID);
 
-        $redirectUrl = resolve('yard::digid::redirect-binding')
-            ->setSettings($settings)
-            ->getURL('LogoutRequest');
+        $binding = resolve('yard::digid::redirect-binding')->setSettings($settings);
+        $redirectUrl = $binding->getURL('LogoutRequest');
+
+        self::logoutGuard()->rememberRequest($binding->getLastRequestId());
 
         header('Location: ' . $redirectUrl);
         exit;
+    }
+
+    /**
+     * Get the URL that logs the visitor out, with the logout token of this session.
+     *
+     * Without a session there is nothing to log out, so no session is started to add a token.
+     *
+     * @since NEXT
+     */
+    public static function logoutUrl(): string
+    {
+        $url = (string) config('digid.url.logout');
+        $session = resolve('session');
+
+        if (! $session->isStarted() && ! $session->isResumable()) {
+            return $url;
+        }
+
+        return add_query_arg('token', self::logoutGuard()->token(), $url);
+    }
+
+    /**
+     * @since NEXT
+     */
+    protected static function logoutGuard(): LogoutGuard
+    {
+        $session = resolve('session');
+
+        return new LogoutGuard($session->getCsrfToken(), $session->getSegment('digid'));
     }
 
     public function fakeLogin()

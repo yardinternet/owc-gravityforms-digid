@@ -108,7 +108,7 @@ class DigiDServiceProvider extends ServiceProvider
             wp_add_inline_script('gravityforms_digid', 'var owcGfDigidSession = ' . wp_json_encode([
                 'sessionTTL' => $digiDSession->getSessionLifeTime(),
                 'lastActivity' => (int) $session->get('lastActivity'),
-                'logoutLink' => config('digid.url.logout'),
+                'logoutLink' => DigiDController::logoutUrl(),
             ]) . ';', 'before');
         }
 
@@ -141,7 +141,7 @@ class DigiDServiceProvider extends ServiceProvider
 
     public function addModalHTML(): void
     {
-        echo view('digid/modal.php', [ 'logoutLink' => config('digid.url.logout')]);
+        echo view('digid/modal.php', [ 'logoutLink' => DigiDController::logoutUrl()]);
     }
 
     private function registerSettingsAddon(): void
@@ -299,7 +299,7 @@ class DigiDServiceProvider extends ServiceProvider
 
         if ((new SessionActivity($session, $lifetime))->isExpired()) {
             $session->set('lastActivity', '');
-            header('Location: ' . config('digid.url.logout'));
+            header('Location: ' . DigiDController::logoutUrl());
 
             exit;
         }

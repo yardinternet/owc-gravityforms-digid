@@ -9,7 +9,6 @@ use GFFormDisplay;
 use OWC\IdpUserData\eHerkenningSession;
 use OWC\IdpUserData\eIDASSession;
 
-use function Yard\DigiD\Foundation\Helpers\config;
 use function Yard\DigiD\Foundation\Helpers\encrypt;
 use function Yard\DigiD\Foundation\Helpers\resolve;
 use function Yard\DigiD\Foundation\Helpers\view;
@@ -116,7 +115,7 @@ class GravityForms
 
         if (! empty($bsn)) {
             $logout = view('digid/logout.php', [
-                'logoutLink' => config('digid.url.logout'),
+                'logoutLink' => DigiDController::logoutUrl(),
             ]);
         }
 

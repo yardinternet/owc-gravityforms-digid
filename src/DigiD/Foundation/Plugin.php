@@ -81,6 +81,7 @@ class Plugin
                 $session->setCookieParams([
                     'secure' => true,
                     'httponly' => true,
+                    'samesite' => 'Lax',
                 ]);
 
                 return $session;

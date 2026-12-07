@@ -94,7 +94,7 @@ class BlockServiceProvider extends ServiceProvider
 
         $this->storeResumeLink();
 
-        return $this->wrap($this->button($logout, config('digid.url.logout')));
+        return $this->wrap($this->button($logout, DigiDController::logoutUrl()));
     }
 
     private function loginButton(string $link, ?string $error = null): string

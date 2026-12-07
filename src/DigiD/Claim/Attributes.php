@@ -12,6 +12,7 @@ class Attributes implements ClaimInterface
 {
     const ARTIFACT_STATUSCODE = '//samlp:ArtifactResponse//samlp:Status//samlp:StatusCode';
     const LOGOUT_STATUSCODE = '//samlp:LogoutResponse//samlp:Status//samlp:StatusCode';
+    const LOGOUT_RESPONSE = '//samlp:LogoutResponse';
     const NAME_ID = '//samlp:ArtifactResponse//samlp:Response//saml:Assertion//saml:Subject//saml:NameID';
 
     /** @var string */
@@ -70,6 +71,22 @@ class Attributes implements ClaimInterface
     public function logout(): Logout
     {
         return new Logout($this->query(self::LOGOUT_STATUSCODE));
+    }
+
+    /**
+     * Get the ID of the LogoutRequest the LogoutResponse answers, or an empty string.
+     *
+     * @since NEXT
+     */
+    public function logoutInResponseTo(): string
+    {
+        $responses = $this->query(self::LOGOUT_RESPONSE) ?: [];
+
+        if (1 !== count($responses)) {
+            return '';
+        }
+
+        return (string) ($responses[0]->attributes()->InResponseTo ?? '');
     }
 
     /**
