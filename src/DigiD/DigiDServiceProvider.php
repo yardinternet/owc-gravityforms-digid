@@ -10,6 +10,7 @@ use GoGentoOSS\SAMLBase\Metadata\ResolveService;
 use OWC\IdpUserData\DigiDUserDataInterface;
 use RobRichards\XMLSecLibs\XMLSecurityDSig;
 use Yard\DigiD\Binding\Artifact;
+use Yard\DigiD\Binding\RandomUniqueID;
 use Yard\DigiD\Binding\Redirect;
 use function Yard\DigiD\Foundation\Helpers\config;
 use function Yard\DigiD\Foundation\Helpers\decrypt;
@@ -218,7 +219,7 @@ class DigiDServiceProvider extends ServiceProvider
         make('yard::digid::redirect-binding', function () {
             $redirect = new Redirect;
             $redirect->setMetadata($this->getMetadata());
-            $redirect->setUniqueIdService(resolve('\GoGentoOSS\SAMLBase\Configuration\UniqueID'));
+            $redirect->setUniqueIdService(new RandomUniqueID);
             $redirect->setTimestampService(resolve('\GoGentoOSS\SAMLBase\Configuration\Timestamp'));
             $redirect->setSignatureService(resolve('yard::digid::signature'));
             $redirect->setSettings(resolve('yard::digid::idp-settings'));
@@ -230,7 +231,7 @@ class DigiDServiceProvider extends ServiceProvider
         make('yard::digid:artifact-binding', function () {
             $artifact = new Artifact;
             $artifact->setMetadata($this->getMetadata());
-            $artifact->setUniqueIdService(resolve('\GoGentoOSS\SAMLBase\Configuration\UniqueID'));
+            $artifact->setUniqueIdService(new RandomUniqueID);
             $artifact->setTimestampService(resolve('\GoGentoOSS\SAMLBase\Configuration\Timestamp'));
             $artifact->setSignatureService(resolve('yard::digid::signature'));
             $artifact->setSettings(resolve('yard::digid::idp-settings'));
