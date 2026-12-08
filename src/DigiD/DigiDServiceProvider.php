@@ -310,6 +310,10 @@ class DigiDServiceProvider extends ServiceProvider
             // and without lastActivity this check is skipped on every next request.
             $session->set('bsn', '');
             $session->set('lastActivity', '');
+
+            // A new session ID, so the session ID of the expired session cannot be used afterwards.
+            (new SessionId(resolve('session')))->regenerate();
+
             header('Location: ' . DigiDController::logoutUrl());
 
             exit;

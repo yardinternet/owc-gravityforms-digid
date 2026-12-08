@@ -245,6 +245,9 @@ class DigiDController
         $segment->set('bsn', '');
         $segment->set('lastActivity', '');
 
+        // A new session ID, so the session ID of the logged in session cannot be used afterwards.
+        (new SessionId(resolve('session')))->regenerate();
+
         // If the nameID is empty, we can't send a logout request to the IDP.
         if (empty($nameID)) {
             return $this->redirectTo();
