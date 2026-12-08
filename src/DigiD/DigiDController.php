@@ -133,7 +133,8 @@ class DigiDController
 
     /**
      * Give the session a new ID before the identity is stored in it, so a session ID that was known
-     * before the login (for example one planted in the visitor's browser) cannot be used afterwards.
+     * before the login (for example one planted in the visitor's browser) cannot be used afterwards,
+     * and neither can a logout token that was issued before the login.
      * The session data is kept and the old session is deleted.
      *
      * Aura does not throw when this fails (for example when headers have already been sent), but
@@ -141,13 +142,7 @@ class DigiDController
      */
     protected function regenerateSessionId(): bool
     {
-        $session = resolve('session');
-
-        if (! $session->isStarted() && ! $session->start()) {
-            return false;
-        }
-
-        return (bool) $session->regenerateId();
+        return (new SessionId(resolve('session')))->regenerate();
     }
 
     /**
