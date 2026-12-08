@@ -89,7 +89,6 @@ class DigiDController
                 $this->logInfo(message: 'SAML response rejected', context: [
                     'reason' => $rejectionReason,
                     'in_response_to' => $attributes->inResponseTo(),
-                    'resume_link' => $session->get('resume_link'),
                 ]);
 
                 return $this->redirectTo();
@@ -105,7 +104,6 @@ class DigiDController
 
                 $this->logInfo(message: 'Session ID could not be regenerated, login aborted', context: [
                     'session_id' => $attributes->sessionID(),
-                    'resume_link' => $session->get('resume_link'),
                 ]);
 
                 return $this->redirectTo();
