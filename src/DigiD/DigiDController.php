@@ -361,7 +361,28 @@ class DigiDController
         $httpResponse = new \Symfony\Component\HttpFoundation\RedirectResponse($binding->getURL());
 
         (new AuthnRequests(resolve('session')->getSegment('digid')))->add($binding->getLastRequestId());
+        self::preventPageCaching();
 
         return $httpResponse->getTargetUrl();
+    }
+
+    /**
+     * Keep the page with the AuthnRequest URL out of a page cache. The AuthnRequest belongs to the
+     * session of this visitor: a cached copy would hand it to other visitors, whose login then fails.
+     *
+     * This stops page cache plugins that respect DONOTCACHEPAGE, and caches that respect the headers
+     * when they can still be sent. A cache in front of WordPress must also skip these pages.
+     *
+     * @since NEXT
+     */
+    protected static function preventPageCaching(): void
+    {
+        if (! defined('DONOTCACHEPAGE')) {
+            define('DONOTCACHEPAGE', true);
+        }
+
+        if (! headers_sent()) {
+            nocache_headers();
+        }
     }
 }
