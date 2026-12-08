@@ -24,8 +24,9 @@ class GravityForms
     }
 
     /**
-     * Ignore the draft token in the URL when it belongs to a draft of this plugin that
-     * was created by another session, so Gravity Forms does not resume that draft.
+     * Ignore the draft token of a draft of this plugin that was created by another session, so
+     * Gravity Forms does not resume that draft. Gravity Forms takes the token from the URL to resume
+     * the draft, and from a POST to overwrite the draft (Save and Continue) or to send its resume link.
      *
      * @since NEXT
      */
@@ -33,21 +34,36 @@ class GravityForms
     {
         $token = $_GET['gf_token'] ?? null;
 
-        if (! is_string($token) || '' === $token || ! class_exists('GFFormsModel')) {
-            return;
+        if (is_string($token) && $this->isDraftOfOtherSession(sanitize_text_field(wp_unslash($token)))) {
+            unset($_GET['gf_token'], $_REQUEST['gf_token']);
         }
 
-        $draft = \GFFormsModel::get_draft_submission_values(sanitize_text_field(wp_unslash($token)));
+        $token = $_POST['gform_resume_token'] ?? null;
+
+        // Gravity Forms reads the posted token with sanitize_key().
+        if (is_string($token) && $this->isDraftOfOtherSession(sanitize_key($token))) {
+            unset($_POST['gform_resume_token'], $_REQUEST['gform_resume_token']);
+        }
+    }
+
+    /**
+     * Whether the token belongs to a draft of this plugin that was created by another session.
+     *
+     * @since NEXT
+     */
+    protected function isDraftOfOtherSession(string $token): bool
+    {
+        if ('' === $token || ! class_exists('GFFormsModel')) {
+            return false;
+        }
+
+        $draft = \GFFormsModel::get_draft_submission_values($token);
 
         if (! is_array($draft) || ! is_string($draft['submission'] ?? null)) {
-            return;
+            return false;
         }
 
-        if ($this->draftBinding()->allows($draft['submission'])) {
-            return;
-        }
-
-        unset($_GET['gf_token'], $_REQUEST['gf_token']);
+        return ! $this->draftBinding()->allows($draft['submission']);
     }
 
     /**

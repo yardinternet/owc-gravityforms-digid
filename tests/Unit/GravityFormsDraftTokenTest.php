@@ -21,6 +21,8 @@ class GravityFormsDraftTokenTest extends TestCase
 
     private array $get = [];
 
+    private array $post = [];
+
     private array $request = [];
 
     protected function setUp(): void
@@ -28,8 +30,10 @@ class GravityFormsDraftTokenTest extends TestCase
         WP_Mock::setUp();
         WP_Mock::passthruFunction('wp_unslash');
         WP_Mock::passthruFunction('sanitize_text_field');
+        WP_Mock::passthruFunction('sanitize_key');
 
         $this->get = $_GET;
+        $this->post = $_POST;
         $this->request = $_REQUEST;
         GFFormsModel::$drafts = [];
     }
@@ -37,6 +41,7 @@ class GravityFormsDraftTokenTest extends TestCase
     protected function tearDown(): void
     {
         $_GET = $this->get;
+        $_POST = $this->post;
         $_REQUEST = $this->request;
         GFFormsModel::$drafts = [];
 
@@ -90,6 +95,42 @@ class GravityFormsDraftTokenTest extends TestCase
         $this->assertSame(self::TOKEN, $_GET['gf_token']);
     }
 
+    /** @test */
+    public function it_ignores_a_posted_token_of_a_draft_created_by_another_session(): void
+    {
+        $this->storeDraft((new DraftBinding($this->segment()))->bind(self::SUBMISSION));
+        $this->postToken();
+
+        $this->gravityForms(new DraftBinding($this->segment()))->ignoreDraftTokenOfOtherSession();
+
+        $this->assertArrayNotHasKey('gform_resume_token', $_POST);
+        $this->assertArrayNotHasKey('gform_resume_token', $_REQUEST);
+    }
+
+    /** @test */
+    public function it_keeps_a_posted_token_of_a_draft_created_by_this_session(): void
+    {
+        $binding = new DraftBinding($this->segment());
+        $this->storeDraft($binding->bind(self::SUBMISSION));
+        $this->postToken();
+
+        $this->gravityForms($binding)->ignoreDraftTokenOfOtherSession();
+
+        $this->assertSame(self::TOKEN, $_POST['gform_resume_token']);
+        $this->assertSame(self::TOKEN, $_REQUEST['gform_resume_token']);
+    }
+
+    /** @test */
+    public function it_keeps_a_posted_token_of_a_draft_without_a_marker(): void
+    {
+        $this->storeDraft(self::SUBMISSION);
+        $this->postToken();
+
+        $this->gravityForms(new DraftBinding($this->segment()))->ignoreDraftTokenOfOtherSession();
+
+        $this->assertSame(self::TOKEN, $_POST['gform_resume_token']);
+    }
+
     /**
      * Store the draft as GFFormsModel::get_draft_submission_values() returns it: the
      * database row, with the submission as a JSON string.
@@ -108,6 +149,15 @@ class GravityFormsDraftTokenTest extends TestCase
     {
         $_GET['gf_token'] = self::TOKEN;
         $_REQUEST['gf_token'] = self::TOKEN;
+    }
+
+    /**
+     * Post the token as Gravity Forms does when the visitor saves the draft again or sends its resume link.
+     */
+    private function postToken(): void
+    {
+        $_POST['gform_resume_token'] = self::TOKEN;
+        $_REQUEST['gform_resume_token'] = self::TOKEN;
     }
 
     private function gravityForms(DraftBinding $binding): GravityForms

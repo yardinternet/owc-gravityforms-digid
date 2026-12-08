@@ -49,7 +49,10 @@ class DigiDServiceProvider extends ServiceProvider
         add_action('wp_loaded', $this->registerRoutes(...));
         add_action('wp_enqueue_scripts', $this->loadAssets(...));
         add_action('wp_body_open', $this->addModalHTML(...));
-        add_action('template_redirect', $gravityForm->ignoreDraftTokenOfOtherSession(...), 0);
+        // Before Gravity Forms processes a submission on wp and admin_init (priority 9), and so also
+        // before it shows a draft.
+        add_action('wp', $gravityForm->ignoreDraftTokenOfOtherSession(...), 8);
+        add_action('admin_init', $gravityForm->ignoreDraftTokenOfOtherSession(...), 8);
         add_filter('gform_pre_render', $gravityForm->clearFormOnFirstRender(...));
         add_filter('gform_form_tag', $gravityForm->addCountDownHTML(...), 10, 2);
         add_filter('gform_field_validation', $gravityForm->optionalIDPs(...), 10, 4);
