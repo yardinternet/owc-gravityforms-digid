@@ -91,8 +91,13 @@ class Plugin
                 $directory = log_directory();
 
                 if (null === $directory) {
-                    // Without a safe directory nothing is written, rather than writing to the webroot.
-                    $logger->pushHandler(new \Monolog\Handler\NullHandler());
+                    // Without a safe directory, errors go to the PHP error log instead of a file in the webroot.
+                    // The error log may itself be public (such as wp-content/debug.log), so only the message is
+                    // written, without the context that can hold personal data.
+                    $handler = (new \Monolog\Handler\ErrorLogHandler(level: \Monolog\Level::Error))
+                        ->setFormatter(new \Monolog\Formatter\LineFormatter('%channel%.%level_name%: %message%'));
+
+                    $logger->pushHandler($handler);
 
                     return $logger;
                 }

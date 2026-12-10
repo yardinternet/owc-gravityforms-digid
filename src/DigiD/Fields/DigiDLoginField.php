@@ -137,7 +137,7 @@ class DigiDLoginField extends AbstractField
         $fakeSession = fake_session_bsn();
 
         if (empty($fakeSession)) {
-            $link = \is_admin() ? '' : DigiDController::getAuthNRequestURL();
+            $link = \is_admin() ? '' : DigiDController::loginUrl();
         } else {
             $link = '/digid/fake_login';
         }

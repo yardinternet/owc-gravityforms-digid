@@ -36,6 +36,9 @@ class DigiDServiceProvider extends ServiceProvider
         $this->registerSettingsAddon();
 
         add_action('init', $this->registerAssets(...));
+        // Before Gravity Forms processes a submission on admin_init (priority 9). Registered before the
+        // is_admin() return below, because is_admin() is also true for an AJAX submission via admin-ajax.php.
+        add_action('admin_init', $gravityForm->ignoreDraftTokenOfOtherSession(...), 8);
 
         if (is_admin()) {
             add_action('admin_enqueue_scripts', $this->loadAdminAssets(...));
@@ -49,10 +52,8 @@ class DigiDServiceProvider extends ServiceProvider
         add_action('wp_loaded', $this->registerRoutes(...));
         add_action('wp_enqueue_scripts', $this->loadAssets(...));
         add_action('wp_body_open', $this->addModalHTML(...));
-        // Before Gravity Forms processes a submission on wp and admin_init (priority 9), and so also
-        // before it shows a draft.
+        // Before Gravity Forms processes a submission on wp (priority 9), and so also before it shows a draft.
         add_action('wp', $gravityForm->ignoreDraftTokenOfOtherSession(...), 8);
-        add_action('admin_init', $gravityForm->ignoreDraftTokenOfOtherSession(...), 8);
         add_filter('gform_pre_render', $gravityForm->clearFormOnFirstRender(...));
         add_filter('gform_form_tag', $gravityForm->addCountDownHTML(...), 10, 2);
         add_filter('gform_field_validation', $gravityForm->optionalIDPs(...), 10, 4);
@@ -69,6 +70,7 @@ class DigiDServiceProvider extends ServiceProvider
         $controller = resolve(\Yard\DigiD\DigiDController::class);
 
         resolve('route')->get('/digid/acs', [$controller, 'acsResolve']);
+        resolve('route')->get('/digid/login', [$controller, 'login']);
         resolve('route')->get('/digid/logged_out', [$controller, 'loggedOut']);
         resolve('route')->get('/digid/logout', [$controller, 'logOut']);
         resolve('route')->get('/digid/metadata', [$controller, 'metadata']);

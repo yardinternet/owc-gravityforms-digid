@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Yard\DigiD;
 
+use Exception;
 use InvalidArgumentException;
 use Yard\DigiD\Claim\Attributes;
 use function Yard\DigiD\Foundation\Helpers\config;
@@ -351,9 +352,45 @@ class DigiDController
     }
 
     /**
-     * Display a listing of the resource.
+     * Start a DigiD login: create the AuthnRequest for this session and send the visitor to DigiD.
      *
-     * @return string
+     * The AuthnRequest is created when the visitor clicks the login link, not when the page is rendered,
+     * so a page with the login link can be cached: the link is the same for every visitor.
+     *
+     * @since NEXT
+     */
+    public function login(): void
+    {
+        try {
+            $url = self::getAuthNRequestURL();
+        } catch (Exception $e) {
+            resolve('session')->getSegment('digid')->setFlash('error', __('Something went wrong. Please try again.', config('core.text_domain')));
+
+            $this->logException(exception: $e, context: ['method' => __METHOD__]);
+            $this->redirectTo();
+
+            return;
+        }
+
+        header('Location: ' . $url);
+        exit;
+    }
+
+    /**
+     * Get the URL of the login route, which sends the visitor to DigiD.
+     *
+     * @since NEXT
+     */
+    public static function loginUrl(): string
+    {
+        return home_url('/digid/login');
+    }
+
+    /**
+     * Get the URL of a new AuthnRequest, bound to the session of this visitor.
+     *
+     * Use loginUrl() for a login link: a page with this URL in it may not be cached, because the
+     * AuthnRequest is only valid for the session of this visitor.
      */
     public static function getAuthNRequestURL(): string
     {
@@ -367,11 +404,8 @@ class DigiDController
     }
 
     /**
-     * Keep the page with the AuthnRequest URL out of a page cache. The AuthnRequest belongs to the
+     * Keep the response with the AuthnRequest URL out of a page cache. The AuthnRequest belongs to the
      * session of this visitor: a cached copy would hand it to other visitors, whose login then fails.
-     *
-     * This stops page cache plugins that respect DONOTCACHEPAGE, and caches that respect the headers
-     * when they can still be sent. A cache in front of WordPress must also skip these pages.
      *
      * @since NEXT
      */

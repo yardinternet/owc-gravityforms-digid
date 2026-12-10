@@ -30,7 +30,7 @@ The log files can include sensitive information, so they are never written insid
 
 - Logs are written daily to `gfdigid-log{-date}.json` in the log directory.
 - The log directory is the `GF_DIGID_LOG_DIR` constant, or `storage/logs` in the project root (two levels above `ABSPATH`, as in a Bedrock setup). You can change it with the filter described below.
-- The directory must exist and be writable. When it does not exist, is not writable, or lies inside the document root, nothing is written to a file.
+- The directory must exist and be writable. When it does not exist, is not writable, or lies inside the document root, nothing is written to a file. Errors are then written to the PHP error log instead, with only their message: the context, which can hold personal data, is left out.
 - A rotating file handler keeps up to 7 log files by default, deleting the oldest as needed.
 - You can change the maximum number of log files using the filter described below.
 
