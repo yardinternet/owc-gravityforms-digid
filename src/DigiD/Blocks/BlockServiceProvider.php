@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 namespace Yard\DigiD\Blocks;
 
-use Exception;
 use Yard\DigiD\DigiDController;
 use Yard\DigiD\Fields\DigiDLoginField;
 use function Yard\DigiD\Foundation\Helpers\config;
-use function Yard\DigiD\Foundation\Helpers\env;
+use function Yard\DigiD\Foundation\Helpers\fake_session_bsn;
 use function Yard\DigiD\Foundation\Helpers\resolve;
 use function Yard\DigiD\Foundation\Helpers\view;
 use Yard\DigiD\Foundation\Plugin;
 use Yard\DigiD\Foundation\ServiceProvider;
-use Yard\DigiD\Traits\Logger;
 
 /**
  * Registers the server-side rendered DigiD login and logout blocks.
@@ -22,8 +20,6 @@ use Yard\DigiD\Traits\Logger;
  */
 class BlockServiceProvider extends ServiceProvider
 {
-    use Logger;
-
     public function register(): void
     {
         add_action('init', $this->registerBlocks(...));
@@ -57,7 +53,7 @@ class BlockServiceProvider extends ServiceProvider
             return $this->wrap($this->loginButton(''));
         }
 
-        $fakeSession = trim((string) env('DIGID_FAKE_SESSION', ''));
+        $fakeSession = fake_session_bsn();
 
         if (! $this->hasCertificates() && '' === $fakeSession) {
             return $this->wrap(view('digid/no-certificates.php'));
@@ -69,13 +65,7 @@ class BlockServiceProvider extends ServiceProvider
 
         $this->storeResumeLink();
 
-        try {
-            $link = '' === $fakeSession ? DigiDController::getAuthNRequestURL() : home_url('/digid/fake_login');
-        } catch (Exception $e) {
-            $this->logException($e, ['method' => __METHOD__]);
-
-            return $this->wrap(view('digid/error.php'));
-        }
+        $link = '' === $fakeSession ? DigiDController::loginUrl() : home_url('/digid/fake_login');
 
         return $this->wrap($this->loginButton($link, resolve('session')->getSegment('digid')->getFlash('error')));
     }
@@ -94,7 +84,7 @@ class BlockServiceProvider extends ServiceProvider
 
         $this->storeResumeLink();
 
-        return $this->wrap($this->button($logout, config('digid.url.logout')));
+        return $this->wrap($this->button($logout, DigiDController::logoutUrl()));
     }
 
     private function loginButton(string $link, ?string $error = null): string

@@ -6,6 +6,7 @@ namespace Yard\DigiD\Foundation;
 
 use function DI\create;
 use Exception;
+use function Yard\DigiD\Foundation\Helpers\log_directory;
 use function Yard\DigiD\Foundation\Helpers\resolve;
 
 class Plugin
@@ -80,16 +81,31 @@ class Plugin
                 $session->setCookieParams([
                     'secure' => true,
                     'httponly' => true,
+                    'samesite' => 'Lax',
                 ]);
 
                 return $session;
             },
             'logger' => function () {
                 $logger = new \Monolog\Logger('gfdigid_log');
+                $directory = log_directory();
+
+                if (null === $directory) {
+                    // Without a safe directory, errors go to the PHP error log instead of a file in the webroot.
+                    // The error log may itself be public (such as wp-content/debug.log), so only the message is
+                    // written, without the context that can hold personal data.
+                    $handler = (new \Monolog\Handler\ErrorLogHandler(level: \Monolog\Level::Error))
+                        ->setFormatter(new \Monolog\Formatter\LineFormatter('%channel%.%level_name%: %message%'));
+
+                    $logger->pushHandler($handler);
+
+                    return $logger;
+                }
+
                 $maxFiles = apply_filters('owc_gravityforms_digid_rotating_filer_handler_max_files', GF_DIGID_LOGGER_DEFAULT_MAX_FILES);
 
                 $handler = (new \Monolog\Handler\RotatingFileHandler(
-                    filename:  sprintf('%s/gfdigid-log.json', dirname(ABSPATH)),
+                    filename:  sprintf('%s/gfdigid-log.json', $directory),
                     maxFiles: is_int($maxFiles) && 0 < $maxFiles ? $maxFiles : GF_DIGID_LOGGER_DEFAULT_MAX_FILES,
                     level: \Monolog\Level::Debug
                 ))->setFormatter(new \Monolog\Formatter\JsonFormatter());
