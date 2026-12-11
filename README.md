@@ -4,6 +4,12 @@
 
 This plugin provides a GravityForms field to retrieve a BSN (social security) number from DigiD.
 
+## Requirements
+
+The following plugins must be installed and active:
+
+- [Gravity Forms](https://www.gravityforms.com/)
+
 ## Local development
 
 DigiD is only able to connect with valid PKi certificates, for local development you can fake a session by setting the below environment variable.

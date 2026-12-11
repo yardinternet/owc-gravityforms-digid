@@ -9,6 +9,7 @@ declare(strict_types=1);
  * Author: Yard | Digital Agency
  * Author URI: https://www.yard.nl
  * Version: 2.4.0
+ * Requires Plugins: gravityforms
  * License: GPL3.0
  * License URI: https://www.gnu.org/licenses/gpl-3.0.txt
  * Text Domain: owc-gravityforms-digid

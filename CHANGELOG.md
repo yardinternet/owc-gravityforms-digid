@@ -1,5 +1,9 @@
 # Changelog
 
+## [v2.5.0] - 2026-12-11
+
+-   Chore: declare Gravity Forms in the `Requires Plugins` plugin header
+
 ## [v2.4.0] - 2026-11-20
 
 -   Feat: broaden symfony dependency to allow installation under Acorn 5 which
