@@ -1,8 +1,12 @@
 # Changelog
 
-## [v2.5.0] - 2026-12-11
+## [v2.5.0] - 2026-12-16
 
+-   Fix: take the BSN of the DigiD field from the session, not the request, and decrypt it before use
+-   Fix: base the DigiD required check on the session instead of the request, and only make the field optional for a matching IdP session
+-   Fix: regenerate the session ID after a DigiD login, before storing the DigiD identity
 -   Chore: declare Gravity Forms in the `Requires Plugins` plugin header
+-   Chore: bump yard/samlbase to 1.8.0
 
 ## [v2.4.0] - 2026-11-20
 
