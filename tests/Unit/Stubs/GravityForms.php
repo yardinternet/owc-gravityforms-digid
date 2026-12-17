@@ -51,6 +51,23 @@ if (! class_exists('GFCommon')) {
     }
 }
 
+if (! class_exists('GFFormsModel')) {
+    class GFFormsModel
+    {
+        /**
+         * The draft rows by resume token, in the form Gravity Forms returns them.
+         *
+         * @var array<string, array<string, mixed>>
+         */
+        public static array $drafts = [];
+
+        public static function get_draft_submission_values($resume_token)
+        {
+            return self::$drafts[$resume_token] ?? null;
+        }
+    }
+}
+
 if (! function_exists('rgar')) {
     function rgar($array, $name, $default = null)
     {
