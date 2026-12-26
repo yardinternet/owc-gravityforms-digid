@@ -9,7 +9,6 @@ use GFFormDisplay;
 use OWC\IdpUserData\eHerkenningSession;
 use OWC\IdpUserData\eIDASSession;
 
-use function Yard\DigiD\Foundation\Helpers\config;
 use function Yard\DigiD\Foundation\Helpers\encrypt;
 use function Yard\DigiD\Foundation\Helpers\resolve;
 use function Yard\DigiD\Foundation\Helpers\view;
@@ -22,6 +21,57 @@ class GravityForms
     public function registerField(): void
     {
         GF_Fields::register(new DigiDField);
+    }
+
+    /**
+     * Ignore the draft token of a draft of this plugin that was created by another session, so
+     * Gravity Forms does not resume that draft. Gravity Forms takes the token from the URL to resume
+     * the draft, and from a POST to overwrite the draft (Save and Continue) or to send its resume link.
+     *
+     * @since NEXT
+     */
+    public function ignoreDraftTokenOfOtherSession(): void
+    {
+        $token = $_GET['gf_token'] ?? null;
+
+        if (is_string($token) && $this->isDraftOfOtherSession(sanitize_text_field(wp_unslash($token)))) {
+            unset($_GET['gf_token'], $_REQUEST['gf_token']);
+        }
+
+        $token = $_POST['gform_resume_token'] ?? null;
+
+        // Gravity Forms reads the posted token with sanitize_key().
+        if (is_string($token) && $this->isDraftOfOtherSession(sanitize_key($token))) {
+            unset($_POST['gform_resume_token'], $_REQUEST['gform_resume_token']);
+        }
+    }
+
+    /**
+     * Whether the token belongs to a draft of this plugin that was created by another session.
+     *
+     * @since NEXT
+     */
+    protected function isDraftOfOtherSession(string $token): bool
+    {
+        if ('' === $token || ! class_exists('GFFormsModel')) {
+            return false;
+        }
+
+        $draft = \GFFormsModel::get_draft_submission_values($token);
+
+        if (! is_array($draft) || ! is_string($draft['submission'] ?? null)) {
+            return false;
+        }
+
+        return ! $this->draftBinding()->allows($draft['submission']);
+    }
+
+    /**
+     * @since NEXT
+     */
+    protected function draftBinding(): DraftBinding
+    {
+        return new DraftBinding(resolve('session')->getSegment('digid'));
     }
 
     /**
@@ -116,7 +166,7 @@ class GravityForms
 
         if (! empty($bsn)) {
             $logout = view('digid/logout.php', [
-                'logoutLink' => config('digid.url.logout'),
+                'logoutLink' => DigiDController::logoutUrl(),
             ]);
         }
 

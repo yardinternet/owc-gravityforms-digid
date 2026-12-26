@@ -10,9 +10,11 @@ use GoGentoOSS\SAMLBase\Metadata\ResolveService;
 use OWC\IdpUserData\DigiDUserDataInterface;
 use RobRichards\XMLSecLibs\XMLSecurityDSig;
 use Yard\DigiD\Binding\Artifact;
+use Yard\DigiD\Binding\RandomUniqueID;
 use Yard\DigiD\Binding\Redirect;
 use function Yard\DigiD\Foundation\Helpers\config;
 use function Yard\DigiD\Foundation\Helpers\decrypt;
+use function Yard\DigiD\Foundation\Helpers\fake_session_bsn;
 use function Yard\DigiD\Foundation\Helpers\make;
 use function Yard\DigiD\Foundation\Helpers\resolve;
 use function Yard\DigiD\Foundation\Helpers\rootCertificate;
@@ -34,6 +36,9 @@ class DigiDServiceProvider extends ServiceProvider
         $this->registerSettingsAddon();
 
         add_action('init', $this->registerAssets(...));
+        // Before Gravity Forms processes a submission on admin_init (priority 9). Registered before the
+        // is_admin() return below, because is_admin() is also true for an AJAX submission via admin-ajax.php.
+        add_action('admin_init', $gravityForm->ignoreDraftTokenOfOtherSession(...), 8);
 
         if (is_admin()) {
             add_action('admin_enqueue_scripts', $this->loadAdminAssets(...));
@@ -47,6 +52,8 @@ class DigiDServiceProvider extends ServiceProvider
         add_action('wp_loaded', $this->registerRoutes(...));
         add_action('wp_enqueue_scripts', $this->loadAssets(...));
         add_action('wp_body_open', $this->addModalHTML(...));
+        // Before Gravity Forms processes a submission on wp (priority 9), and so also before it shows a draft.
+        add_action('wp', $gravityForm->ignoreDraftTokenOfOtherSession(...), 8);
         add_filter('gform_pre_render', $gravityForm->clearFormOnFirstRender(...));
         add_filter('gform_form_tag', $gravityForm->addCountDownHTML(...), 10, 2);
         add_filter('gform_field_validation', $gravityForm->optionalIDPs(...), 10, 4);
@@ -63,10 +70,15 @@ class DigiDServiceProvider extends ServiceProvider
         $controller = resolve(\Yard\DigiD\DigiDController::class);
 
         resolve('route')->get('/digid/acs', [$controller, 'acsResolve']);
+        resolve('route')->get('/digid/login', [$controller, 'login']);
         resolve('route')->get('/digid/logged_out', [$controller, 'loggedOut']);
         resolve('route')->get('/digid/logout', [$controller, 'logOut']);
         resolve('route')->get('/digid/metadata', [$controller, 'metadata']);
-        resolve('route')->get('/digid/fake_login', [$controller, 'fakeLogin']);
+
+        if ('' !== fake_session_bsn()) {
+            resolve('route')->get('/digid/fake_login', [$controller, 'fakeLogin']);
+        }
+
         resolve('route')->get('/digid/keep_alive', [$controller, 'keepAlive']);
     }
 
@@ -103,7 +115,7 @@ class DigiDServiceProvider extends ServiceProvider
             wp_add_inline_script('gravityforms_digid', 'var owcGfDigidSession = ' . wp_json_encode([
                 'sessionTTL' => $digiDSession->getSessionLifeTime(),
                 'lastActivity' => (int) $session->get('lastActivity'),
-                'logoutLink' => config('digid.url.logout'),
+                'logoutLink' => DigiDController::logoutUrl(),
             ]) . ';', 'before');
         }
 
@@ -136,7 +148,7 @@ class DigiDServiceProvider extends ServiceProvider
 
     public function addModalHTML(): void
     {
-        echo view('digid/modal.php', [ 'logoutLink' => config('digid.url.logout')]);
+        echo view('digid/modal.php', [ 'logoutLink' => DigiDController::logoutUrl()]);
     }
 
     private function registerSettingsAddon(): void
@@ -212,7 +224,7 @@ class DigiDServiceProvider extends ServiceProvider
         make('yard::digid::redirect-binding', function () {
             $redirect = new Redirect;
             $redirect->setMetadata($this->getMetadata());
-            $redirect->setUniqueIdService(resolve('\GoGentoOSS\SAMLBase\Configuration\UniqueID'));
+            $redirect->setUniqueIdService(new RandomUniqueID);
             $redirect->setTimestampService(resolve('\GoGentoOSS\SAMLBase\Configuration\Timestamp'));
             $redirect->setSignatureService(resolve('yard::digid::signature'));
             $redirect->setSettings(resolve('yard::digid::idp-settings'));
@@ -224,7 +236,7 @@ class DigiDServiceProvider extends ServiceProvider
         make('yard::digid:artifact-binding', function () {
             $artifact = new Artifact;
             $artifact->setMetadata($this->getMetadata());
-            $artifact->setUniqueIdService(resolve('\GoGentoOSS\SAMLBase\Configuration\UniqueID'));
+            $artifact->setUniqueIdService(new RandomUniqueID);
             $artifact->setTimestampService(resolve('\GoGentoOSS\SAMLBase\Configuration\Timestamp'));
             $artifact->setSignatureService(resolve('yard::digid::signature'));
             $artifact->setSettings(resolve('yard::digid::idp-settings'));
@@ -248,22 +260,66 @@ class DigiDServiceProvider extends ServiceProvider
 
     public function checkSession(): void
     {
-        // Block editor previews must not refresh or expire the session.
-        if ($this->isBlockRendererRequest()) {
+        // Block editor previews must not refresh or expire the session. The raw request
+        // can only postpone the check until the route is parsed, never skip it: the
+        // DigiD routes run on wp_loaded and exit before parse_request, so for them the
+        // check always runs now.
+        if (! $this->isDigiDRoute() && $this->isBlockRendererRequest()) {
+            add_action('parse_request', $this->checkSessionUnlessBlockRenderer(...), 0);
+
             return;
         }
 
+        $this->expireOrRefreshSession();
+    }
+
+    /**
+     * Run the session check, unless the parsed request is a ServerSideRender preview of a block.
+     *
+     * @since NEXT
+     */
+    public function checkSessionUnlessBlockRenderer(\WP $wp): void
+    {
+        $route = '/' . ltrim((string) ($wp->query_vars['rest_route'] ?? ''), '/');
+
+        if (str_starts_with($route, '/wp/v2/block-renderer/')) {
+            return;
+        }
+
+        $this->expireOrRefreshSession();
+    }
+
+    /**
+     * Log out an expired session, or refresh the last activity of an active one.
+     *
+     * @since NEXT
+     */
+    private function expireOrRefreshSession(): void
+    {
         $session = resolve('session')->getSegment('digid');
 
         if (! $session->get('lastActivity')) {
+            // Every login sets lastActivity together with the BSN. A BSN without it is a session that expired
+            // before this check cleared the identity (or one that was never timed), so it is not trusted.
+            if ($session->get('bsn')) {
+                $session->set('bsn', '');
+            }
+
             return;
         }
 
-        $digiDSession = new DigiDSession(session_lifetime_in_seconds());
+        $lifetime = (new DigiDSession(session_lifetime_in_seconds()))->getSessionLifeTime();
 
-        if ($digiDSession->getSessionLifeTime() < (time() - $session->get('lastActivity'))) {
+        if ((new SessionActivity($session, $lifetime))->isExpired()) {
+            // Clear the local identity right away: the logout round trip with the IdP may never complete,
+            // and without lastActivity this check is skipped on every next request.
+            $session->set('bsn', '');
             $session->set('lastActivity', '');
-            header('Location: ' . config('digid.url.logout'));
+
+            // A new session ID, so the session ID of the expired session cannot be used afterwards.
+            (new SessionId(resolve('session')))->regenerate();
+
+            header('Location: ' . DigiDController::logoutUrl());
 
             exit;
         }
@@ -272,11 +328,24 @@ class DigiDServiceProvider extends ServiceProvider
     }
 
     /**
-     * Whether this is a ServerSideRender preview request for a block.
+     * Whether the request is for one of the routes of this plugin, such as /digid/keep_alive.
+     *
+     * @since NEXT
+     */
+    private function isDigiDRoute(): bool
+    {
+        $router = resolve('route');
+
+        return str_starts_with($router->getRoute(), $router->getRootPath() . '/digid/');
+    }
+
+    /**
+     * Whether the raw request looks like a ServerSideRender preview request for a block.
      *
      * REST_REQUEST and the parsed rest_route are only available after
      * parse_request, which runs after wp_loaded, so the route is derived
-     * from the raw request instead.
+     * from the raw request instead. Because the raw request is controlled
+     * by the visitor, this only decides to postpone the session check.
 	 *
 	 * @since NEXT
      */
